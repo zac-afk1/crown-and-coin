@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#3b2514">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="description" content="Crown &amp; Coin: a medieval trade, city-building and war strategy game you play in the browser.">
+  <title>Crown &amp; Coin</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%233b2514'/%3E%3Cpath d='M6 22l2-11 5 5 3-8 3 8 5-5 2 11z' fill='%23e2b743' stroke='%232a1a0c' stroke-width='1.5' stroke-linejoin='round'/%3E%3Crect x='6' y='22' width='20' height='4' rx='1' fill='%23e2b743' stroke='%232a1a0c' stroke-width='1.5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- The one map -->
+  <canvas id="game" aria-label="Map of your realm"></canvas>
+
+  <!-- Top HUD: resources, goals, speed -->
+  <header id="hud" class="hidden">
+    <div class="res-row" id="resRow"></div>
+    <div class="obj-row">
+      <div class="obj-meter" id="objProsper" title="Prosperity goal">
+        <span class="obj-ico" id="objProsperIco"></span>
+        <div class="meter"><i id="objProsperBar"></i></div>
+        <b id="objProsperTxt">0/100</b>
+      </div>
+      <div class="obj-meter" id="objGold" title="Gold goal">
+        <span class="obj-ico" id="objGoldIco"></span>
+        <div class="meter"><i id="objGoldBar"></i></div>
+        <b id="objGoldTxt">0/1800</b>
+      </div>
+      <button type="button" class="hbtn" id="btnPause" data-act="pause" aria-label="Pause or resume">II</button>
+      <button type="button" class="hbtn" id="btnSpeed" data-act="speed" aria-label="Game speed">1×</button>
+    </div>
+  </header>
+
+  <!-- Toast messages -->
+  <div id="toasts" aria-live="polite"></div>
+
+  <!-- Quick jump buttons -->
+  <div id="sideBtns" class="hidden">
+    <button type="button" class="round" id="btnHome" data-act="goto" data-who="player" aria-label="Centre on your town" title="Your town"></button>
+    <button type="button" class="round" id="btnFoe" data-act="goto" data-who="rival" aria-label="Centre on the rival town" title="Rival town"></button>
+  </div>
+
+  <!-- Selected army bar -->
+  <div id="selBar" class="bar hidden">
+    <div class="bar-info" id="selInfo"></div>
+    <div class="bar-btns">
+      <button type="button" class="btn small" id="btnStance" data-act="stance">Hold</button>
+      <button type="button" class="btn small" data-act="army" data-panel="army">Army</button>
+      <button type="button" class="btn small primary" data-act="selectAll">All</button>
+    </div>
+  </div>
+
+  <!-- Build placement bar -->
+  <div id="buildBar" class="bar hidden">
+    <div class="bar-info" id="buildInfo"></div>
+    <div class="bar-btns">
+      <button type="button" class="btn small" data-act="cancelBuild">Cancel</button>
+      <button type="button" class="btn small primary" id="btnPlace" data-act="place">Build here</button>
+    </div>
+  </div>
+
+  <!-- Bottom sheet panel (Town, Build, Trade, Army, Menu, Inspect) -->
+  <section id="panel" class="hidden" aria-label="Panel">
+    <div class="panel-head">
+      <h2 id="panelTitle">Panel</h2>
+      <button type="button" class="pclose" data-act="closePanel" aria-label="Close panel">×</button>
+    </div>
+    <div class="panel-body" id="panelBody"></div>
+  </section>
+
+  <!-- Bottom navigation -->
+  <nav id="nav" class="hidden" aria-label="Main menu">
+    <button type="button" data-act="panel" data-panel="town"><span class="nici" data-ico="town"></span><span>Town</span></button>
+    <button type="button" data-act="panel" data-panel="build"><span class="nici" data-ico="build"></span><span>Build</span></button>
+    <button type="button" data-act="panel" data-panel="trade"><span class="nici" data-ico="trade"></span><span>Trade</span></button>
+    <button type="button" data-act="panel" data-panel="army"><span class="nici" data-ico="army"></span><span>Army</span></button>
+    <button type="button" data-act="panel" data-panel="menu"><span class="nici" data-ico="menu"></span><span>Menu</span></button>
+  </nav>
+
+  <!-- Title screen -->
+  <div id="title" class="screen">
+    <svg class="crest" viewBox="0 0 220 128" aria-hidden="true">
+      <g stroke-linejoin="round">
+        <path d="M60 26h100v40c0 28-22 44-50 54-28-10-50-26-50-54z" fill="#f4e7cd" stroke="#4b2f1c" stroke-width="5"/>
+        <path d="M60 26h50v94c-28-10-50-26-50-54z" fill="#8c2f24" stroke="#4b2f1c" stroke-width="5"/>
+        <circle cx="88" cy="25" r="4.5" fill="#e2b743" stroke="#4b2f1c" stroke-width="2"/>
+        <circle cx="132" cy="25" r="4.5" fill="#e2b743" stroke="#4b2f1c" stroke-width="2"/>
+        <circle cx="110" cy="94" r="4.5" fill="#e2b743" stroke="#4b2f1c" stroke-width="2"/>
+        <!-- crown -->
+        <path d="M69 63l5-21 8 13 6-17 6 17 8-13 5 21z" fill="#e2b743" stroke="#2a1a0c" stroke-width="3"/>
+        <rect x="69" y="63" width="38" height="8" rx="2" fill="#e2b743" stroke="#2a1a0c" stroke-width="3"/>
+        <circle cx="74" cy="41" r="2.6" fill="#fff0bd"/><circle cx="88" cy="37" r="2.6" fill="#fff0bd"/><circle cx="102" cy="41" r="2.6" fill="#fff0bd"/>
+        <!-- coins -->
+        <circle cx="134" cy="56" r="14" fill="#e2b743" stroke="#2a1a0c" stroke-width="3"/>
+        <circle cx="134" cy="56" r="8.5" fill="none" stroke="#a37d2f" stroke-width="2"/>
+        <circle cx="144" cy="78" r="9" fill="#f0d27a" stroke="#2a1a0c" stroke-width="2.6"/>
+        <circle cx="144" cy="78" r="4.5" fill="none" stroke="#a37d2f" stroke-width="1.8"/>
+        <!-- wheat sprigs -->
+        <g fill="#c9a24a" stroke="#6b4b1c" stroke-width="1.4">
+          <ellipse cx="34" cy="88" rx="5" ry="9" transform="rotate(-28 34 88)"/>
+          <ellipse cx="28" cy="100" rx="5" ry="9" transform="rotate(-20 28 100)"/>
+          <ellipse cx="40" cy="102" rx="5" ry="9" transform="rotate(-40 40 102)"/>
+          <ellipse cx="186" cy="88" rx="5" ry="9" transform="rotate(28 186 88)"/>
+          <ellipse cx="192" cy="100" rx="5" ry="9" transform="rotate(20 192 100)"/>
+          <ellipse cx="180" cy="102" rx="5" ry="9" transform="rotate(40 180 102)"/>
+        </g>
+      </g>
+    </svg>
+    <h1 class="title">Crown <span>&amp;</span> Coin</h1>
+    <p class="tagline">Build a town. Trade with your rival. Raise an army.<br>Rule the realm before the war bands reach your gates.</p>
+    <div class="title-sec">Choose your realm</div>
+    <div id="civGrid" class="civ-grid"></div>
+    <div id="civDetail" class="civ-detail"></div>
+    <div class="title-actions">
+      <button type="button" class="btn primary big" id="btnBegin" data-act="begin" disabled>Begin your reign</button>
+      <button type="button" class="btn big hidden" id="btnContinue" data-act="continue">Continue</button>
+    </div>
+    <p class="fine">Plays on iPhone Safari and desktop. Your progress is saved on this device.</p>
+  </div>
+
+  <!-- End screen -->
+  <div id="end" class="overlay hidden">
+    <div class="card">
+      <div id="endSeal" class="seal"></div>
+      <h2 id="endTitle">Victory</h2>
+      <p id="endText" class="end-text"></p>
+      <div id="endStats" class="stats"></div>
+      <div class="stack">
+        <button type="button" class="btn primary big" id="btnAgain" data-act="again">Play again</button>
+        <button type="button" class="btn big" data-act="toTitle">Back to title</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help / first-time overlay -->
+  <div id="help" class="overlay hidden">
+    <div class="card help-card">
+      <h2 id="helpTitle">How to play</h2>
+      <div id="helpBody" class="help-body"></div>
+      <div class="stack">
+        <button type="button" class="btn primary big" id="helpClose" data-act="helpClose">Begin</button>
+      </div>
+    </div>
+  </div>
+
+  <noscript><div class="noscript">Crown &amp; Coin needs JavaScript to run.</div></noscript>
+
+  <script src="js/config.js"></script>
+  <script src="js/civs.js"></script>
+  <script src="js/units.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/economy.js"></script>
+  <script src="js/city.js"></script>
+  <script src="js/trade.js"></script>
+  <script src="js/battle.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/save.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
