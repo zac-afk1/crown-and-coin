@@ -23,7 +23,7 @@
     var walk = (act === 'walk' || act === 'carry');
     var roll = walk ? f / 6 * 1.1 : 0;
     var logOff = 0, lunge = 0, roofRot = 0, roofX = 0, roofY = 0, shake = 0, col = 0;
-    if (act === 'attack') { logOff = [-5, -8, 0, 9, 3, 1][f]; lunge = [-1, -1.8, 1, 2.8, 1.2, 0.4][f]; roofRot = [-0.012, -0.024, 0.01, 0.035, 0.016, 0][f]; }
+    if (act === 'attack') { logOff = [-5, -8, -9, 1, 10, 6, 2, 0][f]; lunge = [-1, -1.8, -2.2, 0, 3.0, 2.0, 0.8, 0.2][f]; roofRot = [-0.012, -0.024, -0.03, 0.0, 0.04, 0.024, 0.008, 0][f]; }
     else if (act === 'hurt') { shake = [1.8, -1.3][f]; roofRot = [0.045, -0.03][f]; logOff = [-3, -1][f]; }
     else if (act === 'die') { col = [0.04, 0.14, 0.26, 0.40, 0.50, 0.52][f]; logOff = [0, -2, -6, -12, -18, -20][f]; }
     else if (act === 'harvest') { lunge = [0, 0, 0.5, 0.8, 0.5, 0, 0, 0][f]; }
@@ -33,7 +33,7 @@
     // crew pushing behind (and hammering on work)
     var lf = walk ? [0.5, 0.26, 0.0, -0.42, -0.26, 0.08][f] : -0.1;
     var lb = walk ? [-0.42, -0.26, 0.08, 0.5, 0.26, 0.0][f] : -0.5;
-    var cl = act === 'attack' ? [-0.05, -0.2, 0.3, 0.5, 0.4, 0.28][f] : act === 'harvest' ? [0.4, 0.7, 0.95, 1.0, 0.9, 0.5, 0.3, 0.32][f] : 0.3;
+    var cl = act === 'attack' ? [-0.05, -0.15, -0.25, 0.10, 0.50, 0.45, 0.32, 0.25][f] : act === 'harvest' ? [0.4, 0.7, 0.95, 1.0, 0.9, 0.5, 0.3, 0.32][f] : 0.3;
     var cb = act === 'harvest' ? [0.4, 2.4, 4.6, 5.2, 4.6, 2.2, 0.4, 0.6][f] : 0.2;
     crew(c, -25.5 + lunge, 0, 0.9, C, { bob: cb + (act === 'work' ? [0, -0.2, -0.4, 0.4, 0.5, 0.1][f] : 0), lean: cl, legF: lf, kneeF: walk ? [0.1, 0.3, 0.25, 0.4, 0.8, 0.95][f] : 0.12, legB: lb, kneeB: walk ? [0.4, 0.8, 0.95, 0.1, 0.3, 0.25][f] : 0.5, armF: act === 'work' ? [1.7, 2.5, 2.9, 1.1, 0.85, 1.3][f] : 1.15, elbF: act === 'work' ? [1.2, 0.9, 0.5, 0.2, 0.3, 0.8][f] : 0.45, armB: 0.9, elbB: 0.6, hat: 'helm', tool: act === 'work', toolAng: [0.3, 0, -0.4, 2.3, 2.6, 2.2][f] });
     crew(c, -31.0 + lunge, 0, 0.88, C, { bob: cb * 0.8, lean: cl + 0.04, legF: lb, kneeF: walk ? [0.4, 0.8, 0.95, 0.1, 0.3, 0.25][f] : 0.2, legB: lf, kneeB: walk ? [0.1, 0.3, 0.25, 0.4, 0.8, 0.95][f] : 0.3, armF: 1.2, elbF: 0.4, armB: 1.0, elbB: 0.5, hat: 'straw' });
@@ -103,7 +103,7 @@
     var armA, ext = 0, stone = true, col = 0, shake = 0;
     if (act === 'idle') armA = [0.62, 0.63, 0.62, 0.61][f];
     else if (walk) armA = 0.62 + [0, 0.02, 0, -0.02, 0, 0.02][f];
-    else if (act === 'attack') { armA = [0.62, 0.50, -0.15, -0.62, -0.80, -0.55][f]; ext = [0, 0, 0.35, 1, 0.7, 0][f]; stone = f <= 2; }
+    else if (act === 'attack') { armA = [0.62, 0.56, 0.46, -0.10, -0.62, -0.84, -0.60, -0.20][f]; ext = [0, 0, 0, 0.2, 1, 0.85, 0.3, 0][f]; stone = f <= 3; }
     else if (act === 'work') armA = [0.62, 0.52, 0.40, 0.30, 0.42, 0.54][f];
     else if (act === 'hurt') { armA = 0.62 + [0.10, -0.07][f]; shake = [1.8, -1.2][f]; }
     else if (act === 'die') { col = [0.16, 0.40, 0.68, 0.95, 1.10, 1.15][f]; armA = 0.62 + col * 0.78; stone = false; }
@@ -115,13 +115,13 @@
     var wArmF = 0.95 + 0.45 * Math.sin(cw), wElbF = 0.85 + 0.25 * Math.cos(cw);
     var wArmB = 0.95 - 0.45 * Math.sin(cw), wElbB = 0.85 - 0.25 * Math.cos(cw);
     var wLean = 0.2, wBob = 0.2;
-    if (act === 'attack') { wLean = [-0.05, -0.15, 0.2, 0.4, 0.3, 0.2][f]; wBob = [0, -0.4, 0.4, 1.0, 0.6, 0.3][f]; }
+    if (act === 'attack') { wLean = [-0.05, -0.10, -0.18, 0.15, 0.4, 0.34, 0.26, 0.2][f]; wBob = [0, -0.2, -0.4, 0.2, 1.0, 0.7, 0.4, 0.25][f]; }
     if (act === 'harvest') { wLean = [0.3, 0.6, 0.9, 0.95, 0.8, 0.45, 0.2, 0.2][f]; wBob = [0.4, 2.4, 4.6, 5.2, 4.6, 2.2, 0.4, 0.6][f]; }
     if (act === 'die') { wLean = 0.5 + col * 0.3; wBob = 3 + col * 8; }
     crew(c, -27.0, 0, 0.9, C, { bob: wBob, lean: wLean, legF: 0.16, kneeF: 0.18, legB: -0.2, kneeB: 0.24, armF: act === 'harvest' ? [0.6, 0.75, 0.9, 0.95, 0.8, 0.55, 0.8, 1.0][f] : wArmF, elbF: act === 'harvest' ? 0.4 : wElbF, armB: act === 'harvest' ? 0.4 : wArmB, elbB: act === 'harvest' ? 0.5 : wElbB, hat: 'cap' });
-    var lBob = act === 'attack' ? [0, 0, 1.2, 3.0, 4.0, 2.0][f] : act === 'harvest' ? [0.4, 2.2, 4.4, 5.0, 4.4, 2.0, 0.4, 0.5][f] : (act === 'work' ? [0.6, 0.4, 0.3, 0.5, 0.4, 0.3][f] : 0.2);
-    var lLean = act === 'attack' ? [0.12, 0.08, 0.2, 0.32, 0.36, 0.26][f] : act === 'harvest' ? [0.3, 0.58, 0.85, 0.9, 0.8, 0.45, 0.15, 0.16][f] : (act === 'work' ? [0.3, 0.42, 0.5, 0.44, 0.5, 0.42][f] : 0.14);
-    var lArm = act === 'attack' ? [0.7, 0.75, 0.85, 0.9, 0.85, 0.8][f] : (act === 'work' ? [1.0, 1.2, 1.35, 1.25, 1.35, 1.2][f] : 0.72);
+    var lBob = act === 'attack' ? [0, 0, 0.2, 1.0, 3.0, 4.0, 2.4, 0.8][f] : act === 'harvest' ? [0.4, 2.2, 4.4, 5.0, 4.4, 2.0, 0.4, 0.5][f] : (act === 'work' ? [0.6, 0.4, 0.3, 0.5, 0.4, 0.3][f] : 0.2);
+    var lLean = act === 'attack' ? [0.12, 0.10, 0.12, 0.24, 0.34, 0.36, 0.28, 0.18][f] : act === 'harvest' ? [0.3, 0.58, 0.85, 0.9, 0.8, 0.45, 0.15, 0.16][f] : (act === 'work' ? [0.3, 0.42, 0.5, 0.44, 0.5, 0.42][f] : 0.14);
+    var lArm = act === 'attack' ? [0.7, 0.72, 0.78, 0.86, 0.9, 0.86, 0.82, 0.76][f] : (act === 'work' ? [1.0, 1.2, 1.35, 1.25, 1.35, 1.2][f] : 0.72);
     crew(c, 15.5, 0, 0.9, C, { bob: lBob, lean: lLean, legF: 0.14, kneeF: 0.16, legB: -0.18, kneeB: 0.2, armF: act === 'harvest' ? [0.55, 0.72, 0.86, 0.9, 0.76, 0.52, 0.8, 1.0][f] : lArm, elbF: act === 'harvest' ? 0.35 : (act === 'work' ? 0.8 : 0.8), armB: act === 'harvest' ? 0.35 : lArm - 0.1, elbB: 0.8, hat: 'straw' });
 
     c.save();
