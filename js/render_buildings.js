@@ -327,7 +327,7 @@
       ctx.beginPath(); ctx.moveTo(cp[0], cp[1]); ctx.lineTo(cp[0], cp[1] - 12); ctx.moveTo(cp[0] - 5, cp[1] - 7); ctx.lineTo(cp[0] + 5, cp[1] - 7); ctx.stroke();
       ctx.lineCap = 'butt';
       // rose window + door
-      var rw = P(0.86 + 0.54, 0.9 + 27 / 54, 31);
+      var rw = P(0.86 + 0.54, 0.9 + 0.27, 31);
       ctx.fillStyle = '#f6d77a'; ctx.beginPath(); ctx.arc(rw[0] + 2, rw[1], 5, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#5b4a35'; ctx.lineWidth = 1.2; ctx.stroke();
       face('R', 0.86, 0.9, 0.54, 0.54, 0.32, 0.68, 0, 15, '#4b3a28', '#2c1f14');
