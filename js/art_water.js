@@ -31,8 +31,15 @@
     return false;
   }
 
+  // Per-map water animation palette and pace (set in js/art_terrain.js).
+  function animTheme() {
+    var g = CC.ground, th = g && g.theme ? g.theme() : null;
+    return (th && th.anim) || { crest: '202,232,247', shallow: '240,251,253', foam: '246,252,254', spark: '255,255,255', speed: 1 };
+  }
+
   function drawWaterAnim(c, w, t, view) {
     var tiles = w.tiles, W = w.w, H = w.h;
+    var A = animTheme(), AS = A.speed || 1;
     var bx0 = view.x0 - iso.ox, bx1 = view.x1 - iso.ox, by0 = view.y0 - iso.oy, by1 = view.y1 - iso.oy;
     var txMin = 1e9, txMax = -1e9, tyMin = 1e9, tyMax = -1e9, k, a, b;
     var cs = [bx0, by0, bx1, by0, bx0, by1, bx1, by1];
@@ -44,7 +51,7 @@
     // zoomed far out: use 2x2 tile wave cells to keep the frame cheap
     var step = (view.vw / view.zoom) > 900 ? 2 : 1;
     var cx0 = Math.floor(txMin / step), cx1 = Math.ceil(txMax / step), cy0 = Math.floor(tyMin / step), cy1 = Math.ceil(tyMax / step);
-    var sh = Math.floor(step / 2), tnow = t;
+    var sh = Math.floor(step / 2), tnow = t * AS;
     c.save();
     c.lineJoin = 'round'; c.lineCap = 'round';
     for (var cy = cy0; cy <= cy1; cy++) {
@@ -70,17 +77,26 @@
             dx /= dl; dy /= dl;
             var pulse = 0.5 + 0.5 * Math.sin(tnow * 1.7 + h0 * 6.283);
             var off = 1.0 + pulse * 2.2;
-            c.strokeStyle = 'rgba(246,252,254,' + (0.34 + pulse * 0.34).toFixed(3) + ')';
-            c.lineWidth = 1.8 + pulse * 0.9;
+            c.strokeStyle = 'rgba(' + A.foam + ',' + (0.30 + pulse * 0.28).toFixed(3) + ')';
+            c.lineWidth = 1.7 + pulse * 0.8;
             c.beginPath(); c.moveTo(p0[0] + dx * off, p0[1] + dy * off); c.lineTo(p1[0] + dx * off, p1[1] + dy * off); c.stroke();
             var fr = (tnow * 0.32 + h1 + q * 0.25) % 1, off2 = 2 + fr * 8, g = 0.10 + fr * 0.18;
-            c.strokeStyle = 'rgba(246,252,254,' + ((1 - fr) * 0.42).toFixed(3) + ')';
+            c.strokeStyle = 'rgba(' + A.foam + ',' + ((1 - fr) * 0.40).toFixed(3) + ')';
             c.lineWidth = 1.3;
             c.beginPath();
             c.moveTo(p0[0] + (p1[0] - p0[0]) * g + dx * off2, p0[1] + (p1[1] - p0[1]) * g + dy * off2);
             c.lineTo(p1[0] + (p0[0] - p1[0]) * g + dx * off2, p1[1] + (p0[1] - p1[1]) * g + dy * off2);
             c.stroke();
           }
+        }
+
+        // tiny foam flecks drifting in the shallows near the shore
+        if (inMap && step === 1 && near && h2 > 0.42) {
+          var fu = (tnow * 0.22 + h1) % 1, fa = Math.sin(fu * Math.PI);
+          c.fillStyle = 'rgba(' + A.foam + ',' + (fa * 0.5).toFixed(3) + ')';
+          c.beginPath();
+          c.arc(cx + (h0 - 0.5) * 28 + (fu - 0.5) * 10, cy2 + (h1 - 0.5) * 11, 1.3 + h2 * 1.1, 0, TAU);
+          c.fill();
         }
 
         // wave crest drifting along the tile x axis
@@ -92,7 +108,7 @@
           var drift = step * (u - 0.5) * 9;
           var px = cx + (h2 - 0.5) * 24 * step + drift, py = cy2 + (h0 - 0.5) * 9 * step + drift * 0.5;
           var wd = (deep ? 4.6 + h2 * 4.6 : 3.8 + h2 * 3.0) * step, ht = (deep ? 2.2 + h0 * 1.7 : 1.8 + h0 * 1.3) * step;
-          c.strokeStyle = deep ? 'rgba(202,232,247,' + (al * 0.55).toFixed(3) + ')' : 'rgba(240,251,253,' + (al * 0.58).toFixed(3) + ')';
+          c.strokeStyle = (deep ? 'rgba(' + A.crest + ',' : 'rgba(' + A.shallow + ',') + (al * (deep ? 0.58 : 0.62)).toFixed(3) + ')';
           c.lineWidth = 1.25 + h2 * 0.55;
           c.beginPath();
           c.moveTo(px - wd, py + ht * 0.3);
@@ -100,7 +116,7 @@
           c.quadraticCurveTo(px + wd * 0.6, py - ht * 0.65, px + wd, py + ht * 0.2);
           c.stroke();
           if (h2 > 0.55) {
-            c.strokeStyle = 'rgba(220,242,252,' + (al * 0.28).toFixed(3) + ')';
+            c.strokeStyle = 'rgba(' + A.crest + ',' + (al * 0.30).toFixed(3) + ')';
             c.beginPath(); c.moveTo(px - wd * 0.6, py + ht + 2.2); c.quadraticCurveTo(px, py + ht * 0.4, px + wd * 0.55, py + ht + 2.4); c.stroke();
           }
         }
@@ -111,13 +127,13 @@
           if (tw > 0.72) {
             var ta = (tw - 0.72) / 0.28;
             var sx = cx + (h0 - 0.5) * 26 * step, sy = cy2 + (h1 - 0.5) * 9 * step, sl = (1.4 + ta * 3.6) * step;
-            c.strokeStyle = 'rgba(255,255,255,' + (ta * 0.92).toFixed(3) + ')';
+            c.strokeStyle = 'rgba(' + A.spark + ',' + (ta * 0.92).toFixed(3) + ')';
             c.lineWidth = 1.0;
             c.beginPath();
             c.moveTo(sx - sl, sy); c.lineTo(sx + sl, sy);
             c.moveTo(sx, sy - sl * 0.6); c.lineTo(sx, sy + sl * 0.6);
             c.stroke();
-            c.fillStyle = 'rgba(255,255,255,' + (ta * 0.85).toFixed(3) + ')';
+            c.fillStyle = 'rgba(' + A.spark + ',' + (ta * 0.85).toFixed(3) + ')';
             c.beginPath(); c.arc(sx, sy, 0.8 + ta * 0.7, 0, TAU); c.fill();
           }
         }
