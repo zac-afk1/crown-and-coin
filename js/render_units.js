@@ -6,8 +6,13 @@
  * Frame selection and draw order only: all artwork is pre-baked in js/art_units*.js
  * (CC.unitArt), so this file only blits frames. Reads game state only; never
  * changes game rules.
- * Companions: js/render_units_fx.js (projectiles, markers, rings, ghost) and
- * js/render_units_scene.js (trade cart, whole scene order, CC.art API).
+ * Combat: an attack starts when the game sets u.flash (the battle tick on the
+ * blow). Its length follows the unit's own reload stat, and the 8 baked attack
+ * frames are spread with a wind-up / strike / recovery time warp so each role
+ * has a readable anticipation, hit and settle. A hit (u.hitT) plays the flinch
+ * frames and shoves the sprite back a little.
+ * Companions: js/render_units_fx.js (projectiles, particles, markers, rings, ghost)
+ * and js/render_units_scene.js (trade cart, whole scene order, CC.art API).
  */
 (function (CC) {
   'use strict';
@@ -35,14 +40,53 @@
   var projMap = new Map(), impacts = [];
   var lastSceneTime = 0;
 
-  function atkDurFor(role) {
-    if (role === 'trebuchet') return 0.95;
-    if (role === 'ram') return 0.62;
-    if (role === 'knight' || role === 'horseman') return 0.65;
-    if (role === 'archer' || role === 'crossbow') return 0.55;
-    if (role === 'support') return 0.6;
-    return 0.5;
+  // ---------- attack timing ----------
+  // Rows of the 8-frame attack sheet are spread over normalized time so the
+  // wind-up reads, the strike is quick and the recovery settles back to idle.
+  var ATK_WARP = {
+    chop:   [0.10, 0.22, 0.38, 0.46, 0.56, 0.68, 0.82, 1.0],
+    thrust: [0.08, 0.20, 0.34, 0.42, 0.50, 0.62, 0.78, 1.0],
+    slash:  [0.10, 0.24, 0.40, 0.48, 0.58, 0.70, 0.84, 1.0],
+    bow:    [0.08, 0.18, 0.30, 0.42, 0.52, 0.64, 0.80, 1.0],
+    xbow:   [0.08, 0.18, 0.30, 0.42, 0.52, 0.64, 0.80, 1.0],
+    cav:    [0.08, 0.20, 0.34, 0.44, 0.54, 0.66, 0.80, 1.0],
+    ram:    [0.12, 0.28, 0.42, 0.52, 0.62, 0.74, 0.86, 1.0],
+    treb:   [0.12, 0.26, 0.38, 0.48, 0.58, 0.70, 0.84, 1.0],
+    herald: [0.08, 0.20, 0.32, 0.42, 0.54, 0.66, 0.82, 1.0],
+    drum:   [0.10, 0.22, 0.38, 0.46, 0.56, 0.68, 0.82, 1.0]
+  };
+  // Base attack length in seconds of game time; scaled a little by reload.
+  var ATK_BASE = { chop: 0.65, thrust: 0.78, slash: 0.82, bow: 0.85, xbow: 0.9, cav: 0.8, ram: 0.95, treb: 1.45, herald: 0.9, drum: 0.8 };
+  function atkClass(role, st) {
+    if (role === 'support') {
+      var k = st && st.supportKind;
+      return k === 'drummer' ? 'drum' : k === 'monk' ? 'chop' : 'herald';
+    }
+    if (role === 'knight' || role === 'horseman') return 'cav';
+    if (role === 'peasant') return 'chop';
+    if (role === 'spearman') return 'thrust';
+    if (role === 'manatarms') return 'slash';
+    if (role === 'archer') return 'bow';
+    if (role === 'crossbow') return 'xbow';
+    if (role === 'ram') return 'ram';
+    if (role === 'trebuchet') return 'treb';
+    return 'chop';
   }
+  function atkDurFor(role, st) {
+    var cls = atkClass(role, st);
+    var base = ATK_BASE[cls] || 0.7;
+    var reload = (st && st.reload) || 1.5;
+    return clamp(base * (0.72 + reload * 0.05), 0.55, 1.85);
+  }
+  // Map normalized attack time u (0..1) to a frame index through the warp row.
+  function atkFrame(cls, u, n) {
+    var w = ATK_WARP[cls] || ATK_WARP.chop;
+    u = clamp(u, 0, 0.9999);
+    if (n !== w.length) { var f = Math.floor(u * n); return f < 0 ? 0 : f >= n ? n - 1 : f; }
+    for (var i = 0; i < n; i++) if (u < w[i]) return i;
+    return n - 1;
+  }
+
   function strideFor(role, st) {
     if (st.cavalry) return 0.9;
     if (role === 'ram') return 0.8;
@@ -52,6 +96,7 @@
   function resetScene(state) {
     for (var k in anim) delete anim[k];
     animN = 0; corpses.length = 0; sceneState = state; projMap.clear(); impacts.length = 0;
+    if (CC.renderUnitsFX && CC.renderUnitsFX.reset) CC.renderUnitsFX.reset(state);
   }
   function pruneAnim() {
     var keep = {}, n = 0, id;
@@ -95,9 +140,9 @@
     if (!a) {
       a = anim[u.id] = {
         state: state, x: u.x, y: u.y, phase: u.id * 0.37 % 1, move: 0, moving: false, flip: 1,
-        seed: (u.id * 0.137) % 1, atkT: 9, atkDur: 0.5, hurtT: 9, prevFlash: 0, prevHit: 0, lastT: state.time,
+        seed: (u.id * 0.137) % 1, atkT: 9, atkDur: 0.5, atkCls: 'chop', hurtT: 9, prevFlash: 0, prevHit: 0, lastT: state.time,
         carryT: 0, harvT: 0, workT: 0, checkT: ((u.id * 0.29) % 0.5), nearRes: false, nearBuild: false,
-        routing: false, civ: u.civ, role: u.role, action: 'idle',
+        routing: false, civ: u.civ, role: u.role, action: 'idle', frame: 0,
         vx: 0, vy: 0, dirX: 1, dirY: 0, hasDir: false
       };
       animN++;
@@ -108,6 +153,7 @@
 
   // Pick the current action + frame without drawing anything.
   function stepAnim(u, state, st, a) {
+    var FX = CC.renderUnitsFX;
     var t = state.time;
     var dt = t - a.lastT;
     if (dt < 0 || dt > 1) dt = 0;
@@ -126,10 +172,16 @@
     } else a.moving = false;
     a.x = u.x; a.y = u.y; a.routing = !!u.routing;
     // ----- attack: every volley / blow sets u.flash for a moment ------
-    if (u.flash > a.prevFlash + 0.055) { a.atkT = 0; a.atkDur = atkDurFor(u.role); }
+    if (u.flash > a.prevFlash + 0.055) {
+      a.atkT = 0; a.atkCls = atkClass(u.role, st); a.atkDur = atkDurFor(u.role, st);
+      if (FX && FX.onAttack) FX.onAttack(u, state, a, st);
+    }
     a.prevFlash = u.flash || 0;
     // ----- hurt: a fresh hit sets u.hitT ------
-    if (u.hitT > a.prevHit + 0.045) { a.hurtT = 0; }
+    if (u.hitT > a.prevHit + 0.045) {
+      a.hurtT = 0;
+      if (FX && FX.onHit) FX.onHit(u, state, a, st);
+    }
     a.prevHit = u.hitT || 0;
     a.atkT += dt; a.hurtT += dt;
     if (a.carryT > 0) a.carryT = Math.max(0, a.carryT - dt);
@@ -141,8 +193,7 @@
     var act = 'idle', frame = 0, n;
     if (a.atkT < a.atkDur) {
       act = 'attack';
-      var fa = U.ACT.attack;
-      frame = Math.min(fa.n - 1, Math.floor(a.atkT / a.atkDur * fa.n));
+      frame = atkFrame(a.atkCls || 'chop', a.atkT / a.atkDur, U.ACT.attack.n);
       a.harvT = 0;
     } else if (a.hurtT < 0.24) {
       act = 'hurt';
@@ -210,7 +261,7 @@
       var d = screenDir(u.facing || 0), dl = Math.sqrt(d.x * d.x + d.y * d.y) || 1;
       var ux = d.x / dl, uy = d.y / dl, nrx = rr + 6.8, nry = ry + 3.4;
       var nx = bx + ux * nrx, ny = by + 1 + uy * nry;
-      var tx = -uy, ty = ux, tx2 = ux * -1, ty2 = uy * -1;
+      var tx = -uy, ty = ux;
       ctx.fillStyle = '#fff6da';
       ctx.beginPath();
       ctx.moveTo(nx + ux * 4.6, ny + uy * 3.0);
@@ -218,20 +269,41 @@
       ctx.lineTo(nx - tx * 3.4 - ux * 1.6, ny - ty * 2.2 - uy * 1.0);
       ctx.closePath(); ctx.fill();
       ctx.strokeStyle = 'rgba(40,24,10,.7)'; ctx.lineWidth = 0.8; ctx.stroke();
-      void tx2; void ty2;
     }
     if (u.routing) {
       ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.6; ctx.setLineDash([4, 3]);
       ctx.beginPath(); ctx.ellipse(bx, by + 1, rr + 4.2, ry + 2.2, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     }
 
+    // recoil on a hit: the sprite is shoved back briefly while it flinches
+    var rec = 0;
+    if (a.hurtT < 0.22) rec = Math.sin((1 - a.hurtT / 0.22) * Math.PI) * (siege ? 0 : cav ? 1.3 : 2.4);
+    var dx = bx - a.flip * rec, dy = by - rec * 0.25;
+
     // the baked frame
-    U.draw(ctx, sheet, a.action, a.frame, bx, by, a.flip, 1);
+    U.draw(ctx, sheet, a.action, a.frame, dx, dy, a.flip, 1);
+
+    // weapon glint: a short catch of light on the blade, in idle and during wind-up
+    if (!siege) {
+      var glintOk = a.action === 'idle' || (a.action === 'attack' && a.frame <= 2) || (a.action === 'hurt');
+      if (glintOk && u.role !== 'peasant') {
+        var gt = state.time * 1.35 + a.seed * 11, gp = gt - Math.floor(gt);
+        if (gp < 0.11) {
+          var ga = Math.sin(gp / 0.11 * Math.PI), gs = 2.6 + ga * 2.4;
+          var gx = dx + a.flip * (st.ranged ? 15 : 18), gy = dy - (cav ? 40 : st.ranged ? 29 : 31);
+          ctx.strokeStyle = 'rgba(255,252,235,' + (ga * 0.9).toFixed(2) + ')'; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(gx - gs, gy); ctx.lineTo(gx + gs, gy); ctx.moveTo(gx, gy - gs); ctx.lineTo(gx, gy + gs); ctx.stroke();
+          ctx.lineCap = 'butt';
+          ctx.fillStyle = 'rgba(255,246,200,' + (ga * 0.85).toFixed(2) + ')';
+          ctx.beginPath(); ctx.moveTo(gx, gy - gs * 0.5); ctx.lineTo(gx + gs * 0.5, gy); ctx.lineTo(gx, gy + gs * 0.5); ctx.lineTo(gx - gs * 0.5, gy); ctx.closePath(); ctx.fill();
+        }
+      }
+    }
 
     // bright hit flash on the attacker at the moment of the blow
     if (u.flash > 0) {
       var fa2 = Math.min(1, u.flash * 4.5);
-      var fx = bx + a.flip * (st.ranged ? 16 : 18), fy = by - (cav ? 36 : siege ? 30 : st.ranged ? 26 : 24);
+      var fx = dx + a.flip * (st.ranged ? 16 : 18), fy = dy - (cav ? 36 : siege ? 30 : st.ranged ? 26 : 24);
       ctx.fillStyle = 'rgba(255,236,150,' + (fa2 * 0.85).toFixed(2) + ')';
       ctx.beginPath();
       var rr2 = 3 + u.flash * 11;
@@ -241,7 +313,7 @@
     // a fresh wound: quick red mark so hits read clearly
     if (u.hitT > 0.02 && u.role !== 'peasant') {
       ctx.fillStyle = 'rgba(255,90,60,' + Math.min(0.55, u.hitT * 1.8).toFixed(2) + ')';
-      ctx.beginPath(); ctx.arc(bx - a.flip * 2, by - (cav ? 30 : siege ? 24 : 24), 2.2 + u.hitT * 6, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(dx - a.flip * 2, dy - (cav ? 30 : siege ? 24 : 24), 2.2 + u.hitT * 6, 0, TAU); ctx.fill();
     }
 
     // white flag when routing
@@ -271,6 +343,7 @@
       if (!a.routing && sceneState && sceneState.time - a.lastT < 0.8) {
         corpses.push({ x: a.x, y: a.y, flip: a.flip, civ: a.civ, role: a.role, t0: sceneState.time });
         if (corpses.length > 40) corpses.shift();
+        if (CC.renderUnitsFX && CC.renderUnitsFX.onDeath) CC.renderUnitsFX.onDeath(a.x, a.y, a.flip, a.civ, artRole(a.role), state);
       }
       delete anim[id];
     }
@@ -283,14 +356,6 @@
     var st = CC.unitStatsCached(cd.civ, artRole(cd.role));
     var fr = Math.min(5, Math.floor(age / U.ACT.die.dur));
     var alpha = age > 2.1 ? Math.max(0, 1 - (age - 2.1) / 0.8) : 1;
-    // dust kick as the body hits the ground
-    if (age < 0.45) {
-      var f = age / 0.45;
-      ctx.fillStyle = 'rgba(220,205,170,' + ((1 - f) * 0.42).toFixed(2) + ')';
-      var off = cd.flip * (10 + f * 16);
-      ctx.beginPath(); ctx.ellipse(bx + off, by + 1, 6 + f * 10, 2.6 + f * 4, 0, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(bx - off * 0.5, by + 2, 4 + f * 7, 2 + f * 3, 0, 0, TAU); ctx.fill();
-    }
     if (!st.siege) iso.shadow(bx + 2, by + 1, st.cavalry ? 17 : 11, st.cavalry ? 7 : 5.2, 0.24 * alpha);
     U.draw(ctx, sheet, 'die', fr, bx, by, cd.flip, alpha);
   }
@@ -298,6 +363,7 @@
   var R = CC.renderUnits = {
     A: A, H: H, iso: iso, T: T, B: B, TAU: TAU, U: U,
     setCtx: setCtx, ctx: function () { return ctx; }, screenDir: screenDir, feetOf: feetOf, clamp: clamp,
+    atkClass: atkClass, atkDurFor: atkDurFor, atkFrame: atkFrame, ATK_WARP: ATK_WARP,
     anim: anim, corpses: corpses, cartS: cartS, projMap: projMap, impacts: impacts,
     getSceneState: function () { return sceneState; }, setSceneState: function (v) { sceneState = v; },
     getLastSceneTime: function () { return lastSceneTime; }, setLastSceneTime: function (v) { lastSceneTime = v; },
