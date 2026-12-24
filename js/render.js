@@ -21,8 +21,8 @@
   var T = CC.T, B = CC.BUILDINGS;
   var TAU = Math.PI * 2;
 
-  // terrain cache (the ground is painted once into an offscreen canvas)
-  var tcan = null, tctx = null, tWorld = null, tKey = -1, tBuilds = 0;
+  // terrain cache: small ground chunks painted on demand around the camera
+  var tBuilds = 0;
 
   // ---------- small helpers ----------
   function hash(x, y) {
@@ -123,11 +123,18 @@
   }
 
   // ============================================================ TERRAIN CACHE
-  // The ground is painted once into an offscreen canvas at 2x the base scale
-  // (js/art_terrain.js), so it stays crisp when the player zooms in. Only the
-  // visible part is blitted each frame; moving water is drawn over it live.
+  // The ground is painted on demand into small offscreen chunks (js/art_terrain.js
+  // paintRegion) at 2x the base scale, so it stays crisp when the player zooms in.
+  // Only chunks near the camera are kept, with a hard cap and LRU eviction, so a
+  // big map cannot blow a phone's memory. Moving water is drawn over them live.
   var TSCALE = (CC.ground && CC.ground.SCALE) || 2;
   var SEA = (CC.ground && CC.ground.SEA) || '#27566f';
+  var CHUNK = 128;                 // chunk size in base pixels
+  var PAD = 4;                     // base pixels of overlap on each side (hides seams)
+  var CHUNK_PX = (CHUNK + PAD * 2) * TSCALE;
+  var CHUNK_BYTES = CHUNK_PX * CHUNK_PX * 4;
+  var MAX_CHUNKS = 96;             // memory cap: 96 x 296 KB = 28.4 MB
+  var cache = { world: null, key: -1, chunks: Object.create(null), n: 0, clock: 0 };
 
   function terrainKey(w) {
     var tiles = w.tiles, s = 0, i;
@@ -138,27 +145,62 @@
   function ensureTerrain(state) {
     var w = state.world;
     ensureWorld();
-    if (tcan && tWorld === w && tKey === terrainKey(w)) return;
-    tWorld = w; tKey = terrainKey(w);
-    if (!tcan) { tcan = document.createElement('canvas'); }
-    tcan.width = iso.cw * TSCALE; tcan.height = iso.ch * TSCALE;
-    tctx = tcan.getContext('2d', { alpha: false });
-    tctx.save();
-    tctx.setTransform(TSCALE, 0, 0, TSCALE, 0, 0);
-    if (CC.ground && CC.ground.paint) CC.ground.paint(tctx, w);
-    else flatFallback(tctx, w);
-    tctx.restore();
-    tBuilds++;
+    if (CC.ground && CC.ground.useMap) CC.ground.useMap(w.mapId || 'classic');
+    var key = terrainKey(w);
+    if (cache.world !== w || cache.key !== key) {
+      cache.world = w; cache.key = key; cache.chunks = Object.create(null); cache.n = 0;
+    }
   }
 
   // Minimal flat ground, used only if js/art_terrain.js did not load.
-  function flatFallback(c, w) {
+  function flatFallback(c, w, x0, y0, x1, y1) {
     var W = w.w, H = w.h, x, y, e, cols = ['#7fa25a', '#6f9350', '#e3cf9c', '#8f8e84', '#4a8cb4', '#c7a56f', '#b08050'];
-    c.fillStyle = SEA; c.fillRect(0, 0, iso.cw, iso.ch);
+    c.fillStyle = SEA; c.fillRect(x0, y0, x1 - x0, y1 - y0);
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       e = w.elev[y * W + x];
       iso.diamond(x, y, e, cols[w.tiles[y * W + x]] || '#7fa25a');
     }
+  }
+
+  function getChunk(w, cx, cy, gx0, gy0) {
+    var id = cx + ':' + cy, ch = cache.chunks[id];
+    if (ch) { ch.used = ++cache.clock; return ch; }
+    var cv = document.createElement('canvas');
+    cv.width = CHUNK_PX; cv.height = CHUNK_PX;
+    var c = cv.getContext('2d', { alpha: false });
+    var th = CC.ground && CC.ground.theme ? CC.ground.theme() : null;
+    c.fillStyle = (th && th.sea) || SEA; c.fillRect(0, 0, CHUNK_PX, CHUNK_PX);
+    c.setTransform(TSCALE, 0, 0, TSCALE, -(gx0 - PAD) * TSCALE, -(gy0 - PAD) * TSCALE);
+    if (CC.ground && CC.ground.paintRegion) CC.ground.paintRegion(c, w, { x0: gx0 - PAD, y0: gy0 - PAD, x1: gx0 + CHUNK + PAD, y1: gy0 + CHUNK + PAD });
+    else flatFallback(c, w, gx0 - PAD, gy0 - PAD, gx0 + CHUNK + PAD, gy0 + CHUNK + PAD);
+    ch = cache.chunks[id] = { canvas: cv, used: ++cache.clock };
+    cache.n++;
+    tBuilds++;
+    return ch;
+  }
+
+  function evictChunks(keep) {
+    if (cache.n <= MAX_CHUNKS) return;
+    var ids = Object.keys(cache.chunks), i;
+    ids.sort(function (a, b) { return cache.chunks[a].used - cache.chunks[b].used; });
+    for (i = 0; i < ids.length && cache.n > MAX_CHUNKS; i++) {
+      if (keep[ids[i]]) continue;
+      delete cache.chunks[ids[i]]; cache.n--;
+    }
+  }
+
+  function drawTerrain(ctx, w, view) {
+    var cxm0 = Math.max(0, Math.floor(view.x0 / CHUNK)), cxm1 = Math.min(Math.ceil(iso.cw / CHUNK) - 1, Math.floor(view.x1 / CHUNK));
+    var cym0 = Math.max(0, Math.floor(view.y0 / CHUNK)), cym1 = Math.min(Math.ceil(iso.ch / CHUNK) - 1, Math.floor(view.y1 / CHUNK));
+    var keep = {}, cx, cy, ch, gx0, gy0;
+    for (cy = cym0; cy <= cym1; cy++) for (cx = cxm0; cx <= cxm1; cx++) {
+      gx0 = cx * CHUNK; gy0 = cy * CHUNK;
+      if (gx0 >= iso.cw || gy0 >= iso.ch) continue;
+      keep[cx + ':' + cy] = 1;
+      ch = getChunk(w, cx, cy, gx0, gy0);
+      ctx.drawImage(ch.canvas, 0, 0, CHUNK_PX, CHUNK_PX, gx0 - PAD, gy0 - PAD, CHUNK + PAD * 2, CHUNK + PAD * 2);
+    }
+    evictChunks(keep);
   }
 
   // ============================================================ FRAME
@@ -175,8 +217,9 @@
     // animation clock for water and tree sway
     var tnow = performance.now() / 1000;
     if (iso.setTime) iso.setTime(tnow);
-    // backdrop: deep sea around the island
-    ctx.fillStyle = SEA;
+    // backdrop: deep sea around the island (matches the map's water palette)
+    var th = CC.ground && CC.ground.theme ? CC.ground.theme() : null;
+    ctx.fillStyle = (th && th.sea) || SEA;
     ctx.fillRect(0, 0, vw, vh);
     // camera transform: base pixels -> screen pixels
     ctx.save();
@@ -187,13 +230,8 @@
     // visible base-pixel rectangle, shared with the water overlay
     var hw2 = vw / 2 / cam.zoom, ht2 = vh * VIEW_Y / cam.zoom, hb2 = vh * (1 - VIEW_Y) / cam.zoom;
     var view = { x0: cam.x - hw2, x1: cam.x + hw2, y0: cam.y - ht2, y1: cam.y + hb2, zoom: cam.zoom, vw: vw, vh: vh };
-    // blit only the visible part of the 2x ground cache
-    var S = TSCALE;
-    var sx0 = Math.max(0, Math.floor(view.x0 * S) - 2), sy0 = Math.max(0, Math.floor(view.y0 * S) - 2);
-    var sx1 = Math.min(tcan.width, Math.ceil(view.x1 * S) + 2), sy1 = Math.min(tcan.height, Math.ceil(view.y1 * S) + 2);
-    if (sx1 > sx0 && sy1 > sy0) {
-      ctx.drawImage(tcan, sx0, sy0, sx1 - sx0, sy1 - sy0, sx0 / S, sy0 / S, (sx1 - sx0) / S, (sy1 - sy0) / S);
-    }
+    // paint / blit only the ground chunks around the camera
+    drawTerrain(ctx, state.world, view);
     if (CC.ground && CC.ground.drawWaterAnim) CC.ground.drawWaterAnim(ctx, state.world, tnow, view);
     CC.art.drawScene(state);
     ctx.restore();
@@ -431,7 +469,13 @@
     worldToScreen: worldToScreen, screenToWorld: screenToWorld, clampCam: clampCam,
     baseToScreen: function (bx, by) { return { x: screenX(bx), y: screenY(by) }; },
     getCamera: function () { return { zoom: cam.zoom, bx: cam.x, by: cam.y }; },
-    getCacheInfo: function () { return { builds: tBuilds, w: iso.cw * TSCALE, h: iso.ch * TSCALE, scale: TSCALE }; },
+    getCacheInfo: function () {
+      return {
+        builds: tBuilds, w: CHUNK_PX, h: CHUNK_PX, scale: TSCALE, chunk: CHUNK,
+        chunks: cache.n, bytes: cache.n * CHUNK_BYTES, maxChunks: MAX_CHUNKS, maxBytes: MAX_CHUNKS * CHUNK_BYTES,
+        fullMapBytes: iso.cw * TSCALE * iso.ch * TSCALE * 4
+      };
+    },
     addMarker: function (x, y, kind) {
       markers.push({ x: x, y: y, t: game && game.state ? game.state.time : 0, kind: kind || 'move' });
       if (markers.length > 12) markers.shift();
