@@ -101,5 +101,18 @@
     c.strokeStyle = sh(col, 0.6); c.lineWidth = 0.9; c.stroke();
     if (pointBack) poly(c, [[x - 5.4, y - 3.0], [x - 9.2, y - 4.4], [x - 5.8, y + 0.6]], col, sh(col, 0.6), 0.8);
   }
-  K.helm = helm; K.hat = hat; K.hood = hood;
+  // flowing feather plume pinned at (x,y), swept back and down
+  function plume(c, C, x, y, len, sway) {
+    var P = C.S.plume || C.trim, P2 = C.S.plumeTip || C.trim;
+    len = len || 9; sway = sway || 0;
+    c.lineCap = 'round';
+    c.strokeStyle = sh(P, 0.7); c.lineWidth = 3.2;
+    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - len * 0.7, y - len * 0.95 + sway, x - len * 1.3, y - len * 0.2 + sway * 1.4); c.stroke();
+    c.strokeStyle = P; c.lineWidth = 2.2;
+    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - len * 0.7, y - len * 0.95 + sway, x - len * 1.3, y - len * 0.2 + sway * 1.4); c.stroke();
+    c.strokeStyle = P2; c.lineWidth = 0.9;
+    c.beginPath(); c.moveTo(x - 0.8, y - 0.8); c.quadraticCurveTo(x - len * 0.72, y - len * 0.88 + sway, x - len * 1.24, y - len * 0.26 + sway * 1.4); c.stroke();
+    circ(c, x, y, 1.8, C.trim, C.goldD, 0.6);
+  }
+  K.helm = helm; K.hat = hat; K.hood = hood; K.plume = plume;
 })(window.CC = window.CC || {});
