@@ -396,7 +396,7 @@
       if (im.kind === 'stone') {
         for (j = 0; j < 5; j++) {
           var an = j * 1.3 + im.x * 0.3, rad = 4 + u2 * (15 + (j % 3) * 5);
-          ctx.fillStyle = 'rgba(214,200,170,' + (0.35 + 0.20 * (1 - u2)).toFixed(2) + ')';
+          ctx.fillStyle = 'rgba(214,200,170,' + (0.55 * (1 - u2)).toFixed(2) + ')';
           ctx.beginPath(); ctx.arc(im.x + Math.cos(an) * rad, im.gy - 3 - u2 * (7 + (j % 2) * 6) + Math.sin(an) * 2.5, 4.6 + u2 * 5.6, 0, TAU); ctx.fill();
         }
         ctx.fillStyle = 'rgba(70,70,62,' + (0.5 * (1 - u2)).toFixed(2) + ')';
