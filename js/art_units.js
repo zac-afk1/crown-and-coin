@@ -16,12 +16,12 @@
   var ACTIONS = [
     { id: 'idle',    start: 0,  n: 4,  dur: 0.30,  loop: true },
     { id: 'walk',    start: 4,  n: 6,  dur: 0.10,  loop: true },
-    { id: 'attack',  start: 10, n: 6,  dur: 0.085, loop: false },
-    { id: 'work',    start: 16, n: 6,  dur: 0.085, loop: true },
-    { id: 'harvest', start: 22, n: 8,  dur: 0.11,  loop: true },
-    { id: 'carry',   start: 30, n: 6,  dur: 0.105, loop: true },
-    { id: 'hurt',    start: 36, n: 2,  dur: 0.11,  loop: false },
-    { id: 'die',     start: 38, n: 6,  dur: 0.085, loop: false }
+    { id: 'attack',  start: 10, n: 8,  dur: 0.085, loop: false },
+    { id: 'work',    start: 18, n: 6,  dur: 0.085, loop: true },
+    { id: 'harvest', start: 24, n: 8,  dur: 0.11,  loop: true },
+    { id: 'carry',   start: 32, n: 6,  dur: 0.105, loop: true },
+    { id: 'hurt',    start: 38, n: 2,  dur: 0.11,  loop: false },
+    { id: 'die',     start: 40, n: 6,  dur: 0.085, loop: false }
   ];
   var ACT = {};
   ACTIONS.forEach(function (a) { ACT[a.id] = a; });
@@ -67,13 +67,16 @@
   }
 
   // ---------- civ look (colours come from civs.js; a few own details per civ) ----------
+  // Every civ gets its own silhouette markers: headgear, shield shape, heraldry,
+  // tunic pattern, plume colour, cloak and horse colours, so the six armies read
+  // apart at a glance on a phone screen.
   var STYLES = {
-    england:   { helm: 'kettle',  hat: 'straw',   shield: 'heater', emblem: 'cross',    hood: '#5c7a3a', trousers: '#7a6444', horseA: '#96603a', horseB: '#5a3a24', longbow: true,  slashed: false, cloak: false },
-    france:    { helm: 'kettle',  hat: 'cap',     shield: 'heater', emblem: 'fleur',    hood: '#3f5fa8', trousers: '#6a5c84', horseA: '#a8794a', horseB: '#66727f', longbow: false, slashed: false, cloak: false },
-    hre:       { helm: 'sallet',  hat: 'feather', shield: 'heater', emblem: 'eagle',    hood: '#4a4a52', trousers: '#4a4a52', horseA: '#6b4a30', horseB: '#3b3028', longbow: false, slashed: true,  cloak: false },
-    castile:   { helm: 'morion',  hat: 'wide',    shield: 'heater', emblem: 'quarter',  hood: '#b59a6a', trousers: '#7a5a3a', horseA: '#a86a3c', horseB: '#7a4a2c', longbow: false, slashed: false, cloak: false },
-    byzantium: { helm: 'spangen', hat: 'cloth',   shield: 'round',  emblem: 'chi',      hood: '#6a3a9a', trousers: '#5a3a7a', horseA: '#7a5a44', horseB: '#463a3a', longbow: false, slashed: false, cloak: true },
-    ottoman:   { helm: 'turban',  hat: 'turban',  shield: 'round',  emblem: 'crescent', hood: '#2a8a5a', trousers: '#3a6a4a', horseA: '#c2b299', horseB: '#6a4a34', longbow: false, slashed: false, cloak: false }
+    england:   { helm: 'kettle',  hat: 'straw',   shield: 'heater', emblem: 'cross',    hood: '#5c7a3a', trousers: '#7a6444', horseA: '#96603a', horseB: '#5a3a24', longbow: true,  slashed: false, cloak: false, pattern: 'cross',    plume: '#b3282d', plumeTip: '#f2dfbd', archerHat: 'hood',  shieldRim: '#e2b743' },
+    france:    { helm: 'kettle',  hat: 'cap',     shield: 'heater', emblem: 'fleur',    hood: '#3f5fa8', trousers: '#6a5c84', horseA: '#a8794a', horseB: '#66727f', longbow: false, slashed: false, cloak: false, pattern: 'fleur',    plume: '#f3e9d2', plumeTip: '#2a4d9b', archerHat: 'cap',   shieldRim: '#e2b743' },
+    hre:       { helm: 'sallet',  hat: 'feather', shield: 'heater', emblem: 'eagle',    hood: '#4a4a52', trousers: '#4a4a52', horseA: '#6b4a30', horseB: '#3b3028', longbow: false, slashed: true,  cloak: false, pattern: 'bars',     plume: '#e2b743', plumeTip: '#2c2c30', archerHat: 'feather', shieldRim: '#c9a24a' },
+    castile:   { helm: 'morion',  hat: 'wide',    shield: 'heater', emblem: 'quarter',  hood: '#b59a6a', trousers: '#7a5a3a', horseA: '#a86a3c', horseB: '#7a4a2c', longbow: false, slashed: false, cloak: false, pattern: 'quarters', plume: '#a31d2b', plumeTip: '#f5ead2', archerHat: 'wide',  shieldRim: '#f5ead2' },
+    byzantium: { helm: 'spangen', hat: 'cloth',   shield: 'round',  emblem: 'chi',      hood: '#6a3a9a', trousers: '#5a3a7a', horseA: '#7a5a44', horseB: '#463a3a', longbow: false, slashed: false, cloak: true,  pattern: 'lamellar', plume: '#e2b743', plumeTip: '#5b2a86', archerHat: 'hood',  shieldRim: '#e2b743' },
+    ottoman:   { helm: 'turban',  hat: 'turban',  shield: 'round',  emblem: 'crescent', hood: '#2a8a5a', trousers: '#3a6a4a', horseA: '#c2b299', horseB: '#6a4a34', longbow: false, slashed: false, cloak: false, pattern: 'sash',     plume: '#e2b743', plumeTip: '#f3e7cc', archerHat: 'turban', shieldRim: '#e2b743' }
   };
 
   var PAL = {};
@@ -175,16 +178,52 @@
         if (C.id === 'castile') ecol = M;
         emblem(c, em, 0, 0, 8, ecol, M);
       }
+      // steel rim studs along the top edge
+      circ(c, -4.6, -7.2, 0.7, C.steelL, C.steelD, 0.4); circ(c, 0, -7.4, 0.7, C.steelL, C.steelD, 0.4); circ(c, 4.6, -7.2, 0.7, C.steelL, C.steelD, 0.4);
       // boss + shine
       ell(c, -2.6, -4.6, 1.6, 3.2, -0.3, 'rgba(255,255,255,.20)');
+      line(c, -5.2, -5.6, -5.6, -1.4, 'rgba(255,255,255,.38)', 0.9);
     } else {
       circ(c, 0, 0, 8.4, bg, D, 1.5);
-      c.strokeStyle = T; c.lineWidth = 1.1; c.beginPath(); c.arc(0, 0, 6.6, 0, TAU); c.stroke();
-      emblem(c, em, 0, 0, em === 'crescent' ? 8.5 : 7.6, T, M);
+      // steel rim with studs
+      c.strokeStyle = C.steelD; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 8.0, 0, TAU); c.stroke();
+      c.strokeStyle = C.steelL; c.lineWidth = 0.7; c.beginPath(); c.arc(0, 0, 7.5, Math.PI * 1.05, Math.PI * 1.55); c.stroke();
+      for (var ri = 0; ri < 8; ri++) { var ra = ri * Math.PI / 4 + 0.39; circ(c, Math.cos(ra) * 7.9, Math.sin(ra) * 7.9, 0.62, C.steelL, C.steelD, 0.35); }
+      c.strokeStyle = T; c.lineWidth = 1.1; c.beginPath(); c.arc(0, 0, 6.3, 0, TAU); c.stroke();
+      emblem(c, em, 0, 0, em === 'crescent' ? 8.2 : 7.3, T, M);
       circ(c, 0, 0, 1.5, C.gold, C.goldD, 0.8);
       ell(c, -3, -3.6, 2.2, 1.2, -0.7, 'rgba(255,255,255,.22)');
     }
     c.restore();
+  }
+
+  // tunic pattern per civ, drawn between two torso points (front-facing half).
+  // x0,y0 = chest top, x1,y1 = waist, w = half width; kept tiny and cheap.
+  function pattern(c, C, x0, y0, x1, y1, w) {
+    var P = C.S.pattern, T = C.trim, i, fx0 = (x0 + x1) / 2, fy0 = (y0 + y1) / 2, ww = w * 0.62;
+    if (P === 'cross') {
+      line(c, fx0, y0 + 2.0, fx0 - 0.2, y1 - 1.6, T, 1.7);
+      line(c, fx0 - ww, fy0 + 0.6, fx0 + ww, fy0 + 0.2, T, 1.5);
+    } else if (P === 'fleur') {
+      emblem(c, 'fleur', fx0, fy0 + 0.2, 4.6, T, C.main);
+    } else if (P === 'bars') {
+      for (i = 0; i < 3; i++) line(c, fx0 - ww, y0 + 3.4 + i * 3.0, fx0 + ww, y0 + 2.6 + i * 3.0, T, 1.2);
+    } else if (P === 'quarters') {
+      c.save(); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.lineTo(x1 - w, y1 + 3.0); c.lineTo(x0 - w, y0 + 1.0); c.closePath(); c.clip();
+      c.fillStyle = 'rgba(245,234,210,.82)'; c.fill();
+      line(c, fx0 - 0.2, y0, fx0 - 0.2, y1 + 1, C.dark, 1.0);
+      c.restore();
+    } else if (P === 'lamellar') {
+      for (i = 0; i < 4; i++) {
+        var ly = y0 + 2.4 + i * 2.5;
+        line(c, x0 - ww * 0.9, ly, x1 + ww * 0.9, ly + 0.4, C.steelD, 0.8);
+        circ(c, fx0 - ww * 0.5, ly + 0.9, 0.55, C.gold, C.goldD, 0.3);
+        circ(c, fx0 + ww * 0.5, ly + 1.1, 0.55, C.gold, C.goldD, 0.3);
+      }
+    } else if (P === 'sash') {
+      line(c, fx0 + ww, y0 + 1.2, fx0 - ww, y1 - 1.0, T, 2.2);
+      line(c, fx0 + ww, y0 + 0.2, fx0 - ww, y1 - 2.0, C.light, 0.8);
+    }
   }
 
   // pavise (tall back-shield carried by crossbowmen), centred on x,y
@@ -215,6 +254,6 @@
   CC.unitArtKit = {
     CELL: CELL, OX: OX, OY: OY, COLS: COLS, ROWS: ROWS, ACTIONS: ACTIONS, ACT: ACT, INK: INK, TAU: TAU,
     sh: sh, mix: mix, circ: circ, ell: ell, line: line, poly: poly, rect: rect,
-    emblem: emblem, shield: shield, pavise: pavise, pal: pal, STYLES: STYLES
+    emblem: emblem, shield: shield, pavise: pavise, pattern: pattern, pal: pal, STYLES: STYLES
   };
 })(window.CC = window.CC || {});
