@@ -190,33 +190,128 @@
   };
 
   // ---------- trees and rocks (drawn live, on top of the cached ground) ----------
+  // Animation clock (seconds), set by render.js each frame. Trees use it for a small sway.
+  var timeNow = 0;
+  iso.setTime = function (t) { timeNow = t || 0; };
+  iso.time = function () { return timeNow; };
+
+  // Layered canopy blob: base circle plus a light cap on the upper left.
+  function blob(c, x, y, rx, ry, col) {
+    c.fillStyle = col;
+    c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.fill();
+  }
+
   iso.tree = function (tx, ty, z, seed, size) {
-    var c = iso.ctx, h = iso.hash(tx * 7 + seed, ty * 13 + seed);
-    var ox = (iso.hash(tx + seed, ty * 3) - 0.5) * 20, oy = (iso.hash(tx * 3, ty + seed) - 0.5) * 8;
+    var c = iso.ctx;
+    var h = iso.hash(tx * 7 + seed, ty * 13 + seed);
+    var hx = iso.hash(tx + seed, ty * 3), hy = iso.hash(tx * 3, ty + seed);
+    var ox = (hx - 0.5) * 22, oy = (hy - 0.5) * 9;
     var bx = iso.bx(tx, ty) + ox, by = iso.by(tx, ty, z) + oy + 4;
-    var s = (size || 1) * (0.82 + h * 0.36);
-    iso.shadow(bx + 4 * s, by, 13 * s, 6 * s, 0.26);
-    // trunk
-    c.fillStyle = '#5a3d22'; c.fillRect(bx - 2.4 * s, by - 9 * s, 4.8 * s, 9 * s);
-    if (h < 0.45) {
-      // pine: three stacked cones
-      var cols = ['#2f5a2b', '#3a6e33', '#4a8340'];
-      for (var k = 0; k < 3; k++) {
-        var w = (14 - k * 3.2) * s, y0 = by - (8 + k * 9.5) * s, hh = 13 * s;
-        c.fillStyle = cols[k];
-        c.beginPath(); c.moveTo(bx, y0 - hh); c.lineTo(bx + w, y0); c.lineTo(bx - w, y0); c.closePath(); c.fill();
-        c.fillStyle = 'rgba(255,255,255,.09)';
-        c.beginPath(); c.moveTo(bx, y0 - hh); c.lineTo(bx + w, y0); c.lineTo(bx + w * 0.15, y0); c.closePath(); c.fill();
+    var s = (size || 1) * (0.86 + h * 0.34);
+    // kind: same kind across a small grove, so forests read as patches not noise
+    var gh = iso.hash(Math.floor(tx / 2.6 + seed) * 3 + 1, Math.floor(ty / 2.6) * 5 + seed * 2);
+    var kind = gh < 0.30 ? 0 : gh < 0.58 ? 1 : gh < 0.80 ? 2 : 3;
+    // soft shadow thrown to the lower right (light from the upper left)
+    iso.shadow(bx + 5.5 * s, by + 1.4 * s, 13.5 * s, 5.6 * s, 0.25);
+    iso.shadow(bx + 3.2 * s, by + 0.8 * s, 7.5 * s, 3.2 * s, 0.14);
+
+    // tiny sway: shear the canopy sideways, stronger near the top
+    var sway = Math.sin(timeNow * 1.35 + hx * TAU) + 0.35 * Math.sin(timeNow * 2.3 + hx * 9.7);
+    var kx = -0.022 * sway;
+    c.save();
+    c.translate(bx, by);
+    c.transform(1, 0, kx, 1, 0, 0);
+    var i, t, w, yb, hh;
+
+    if (kind === 0) {
+      // pine: tapered trunk and four jagged tiers, light on the left
+      c.fillStyle = '#54391f';
+      c.beginPath(); c.moveTo(-2.6 * s, 0); c.lineTo(-1.7 * s, -12 * s); c.lineTo(1.7 * s, -12 * s); c.lineTo(2.6 * s, 0); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255,220,160,.16)';
+      c.beginPath(); c.moveTo(-2.6 * s, 0); c.lineTo(-1.7 * s, -12 * s); c.lineTo(-0.7 * s, -12 * s); c.lineTo(-1.1 * s, 0); c.closePath(); c.fill();
+      var cols = ['#25502a', '#2e6030', '#397238', '#45823f'];
+      for (i = 0; i < 4; i++) {
+        w = (12.2 - i * 2.5) * s; yb = -(7 + i * 7.0) * s; hh = (12.6 - i * 0.9) * s;
+        c.fillStyle = cols[i];
+        c.beginPath();
+        c.moveTo(0, yb - hh);
+        c.lineTo(w, yb);
+        c.lineTo(w * 0.58, yb - 1.7 * s); c.lineTo(w * 0.3, yb + 1.5 * s); c.lineTo(0, yb - 0.8 * s);
+        c.lineTo(-w * 0.3, yb + 1.5 * s); c.lineTo(-w * 0.58, yb - 1.7 * s);
+        c.lineTo(-w, yb);
+        c.closePath(); c.fill();
+        // light on the left side of each tier
+        c.fillStyle = 'rgba(186,224,146,.18)';
+        c.beginPath();
+        c.moveTo(0, yb - hh); c.lineTo(-w, yb); c.lineTo(-w * 0.58, yb - 1.7 * s); c.lineTo(-w * 0.34, yb + 0.4 * s); c.lineTo(-w * 0.16, yb - hh * 0.42);
+        c.closePath(); c.fill();
+        // dark needles under the right edge
+        c.strokeStyle = 'rgba(10,28,12,.32)'; c.lineWidth = 0.9 * s;
+        c.beginPath(); c.moveTo(w * 0.25, yb + 0.6 * s); c.lineTo(w * 0.86, yb - 0.6 * s); c.stroke();
       }
+      blob(c, -1.6 * s, -34.5 * s, 1.9 * s, 3.0 * s, '#5d9a4d');
+    } else if (kind === 1) {
+      // oak: forked trunk and a layered round crown
+      c.fillStyle = '#583b20';
+      c.beginPath(); c.moveTo(-3.2 * s, 0); c.lineTo(-2.0 * s, -11 * s); c.lineTo(2.0 * s, -11 * s); c.lineTo(3.2 * s, 0); c.closePath(); c.fill();
+      c.strokeStyle = '#583b20'; c.lineWidth = 2.1 * s; c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(0, -9 * s); c.lineTo(-5.5 * s, -15 * s);
+      c.moveTo(0, -10 * s); c.lineTo(6 * s, -15.5 * s);
+      c.moveTo(0, -10 * s); c.lineTo(0.5 * s, -18 * s);
+      c.stroke(); c.lineCap = 'butt';
+      c.fillStyle = 'rgba(255,220,160,.16)';
+      c.beginPath(); c.moveTo(-3.2 * s, 0); c.lineTo(-2.0 * s, -11 * s); c.lineTo(-0.9 * s, -11 * s); c.lineTo(-1.3 * s, 0); c.closePath(); c.fill();
+      // dark base layer
+      blob(c, 0, -19.5 * s, 10.6 * s, 9.0 * s, '#2b5427');
+      blob(c, -8.2 * s, -15.6 * s, 7.4 * s, 6.2 * s, '#2e5a29');
+      blob(c, 8.6 * s, -15.8 * s, 7.0 * s, 6.0 * s, '#274d24');
+      // mid layer
+      blob(c, -3.0 * s, -21.4 * s, 8.0 * s, 6.6 * s, '#3c6e32');
+      blob(c, 4.4 * s, -19.4 * s, 5.8 * s, 5.0 * s, '#386830');
+      blob(c, -7.2 * s, -17.4 * s, 4.8 * s, 4.0 * s, '#3c6e32');
+      // light top-left layer
+      blob(c, -4.2 * s, -24.0 * s, 5.4 * s, 4.4 * s, '#50883e');
+      blob(c, 1.8 * s, -22.8 * s, 3.4 * s, 2.9 * s, '#4a803a');
+      blob(c, -5.6 * s, -25.6 * s, 2.6 * s, 2.1 * s, '#6ca052');
+      // leaf dabs for texture
+      c.fillStyle = 'rgba(18,44,18,.30)';
+      c.beginPath(); c.arc(2.6 * s, -16.4 * s, 1.3 * s, 0, TAU); c.arc(6.4 * s, -20.6 * s, 1.1 * s, 0, TAU); c.arc(-1.4 * s, -14.2 * s, 1.0 * s, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(170,210,120,.45)';
+      c.beginPath(); c.arc(-7.8 * s, -23.0 * s, 1.0 * s, 0, TAU); c.arc(-1.8 * s, -26.2 * s, 0.9 * s, 0, TAU); c.arc(3.6 * s, -21.6 * s, 0.8 * s, 0, TAU); c.fill();
+    } else if (kind === 2) {
+      // birch: pale trunk, airy yellow-green crown
+      c.fillStyle = '#e3d9c2';
+      c.beginPath(); c.moveTo(-1.5 * s, 0); c.lineTo(-1.1 * s, -17 * s); c.lineTo(1.1 * s, -17 * s); c.lineTo(1.5 * s, 0); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(74,60,44,.55)';
+      c.fillRect(-1.2 * s, -4.6 * s, 2.2 * s, 0.9 * s);
+      c.fillRect(-0.9 * s, -9.2 * s, 1.9 * s, 0.9 * s);
+      c.fillRect(-0.6 * s, -13.2 * s, 1.5 * s, 0.8 * s);
+      blob(c, 0.4 * s, -22.0 * s, 8.4 * s, 9.4 * s, '#668c3e');
+      blob(c, -4.6 * s, -19.0 * s, 5.6 * s, 5.2 * s, '#789f46');
+      blob(c, 5.2 * s, -20.0 * s, 5.0 * s, 4.8 * s, '#5f8539');
+      blob(c, -2.8 * s, -25.6 * s, 4.8 * s, 4.2 * s, '#93b455');
+      blob(c, 2.6 * s, -26.2 * s, 3.6 * s, 3.2 * s, '#86a84c');
+      blob(c, -4.8 * s, -27.0 * s, 2.4 * s, 2.0 * s, '#b0cd6c');
+      // gaps of sky in the crown
+      c.fillStyle = 'rgba(196,220,232,.30)';
+      c.beginPath(); c.arc(3.2 * s, -22.6 * s, 1.1 * s, 0, TAU); c.arc(-0.6 * s, -17.8 * s, 0.9 * s, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(28,56,22,.28)';
+      c.beginPath(); c.arc(-2.4 * s, -21.0 * s, 1.0 * s, 0, TAU); c.arc(1.8 * s, -24.6 * s, 0.8 * s, 0, TAU); c.fill();
     } else {
-      // broadleaf: round crown
-      c.fillStyle = '#35602e';
-      c.beginPath(); c.ellipse(bx, by - 17 * s, 11.5 * s, 10 * s, 0, 0, TAU); c.fill();
-      c.fillStyle = '#47793a';
-      c.beginPath(); c.ellipse(bx - 3 * s, by - 19 * s, 8 * s, 7 * s, 0, 0, TAU); c.fill();
-      c.fillStyle = '#5c8f47';
-      c.beginPath(); c.ellipse(bx - 4.5 * s, by - 22 * s, 4.6 * s, 4 * s, 0, 0, TAU); c.fill();
+      // poplar: tall narrow column of blobs
+      c.fillStyle = '#553a20';
+      c.beginPath(); c.moveTo(-2.2 * s, 0); c.lineTo(-1.5 * s, -11 * s); c.lineTo(1.5 * s, -11 * s); c.lineTo(2.2 * s, 0); c.closePath(); c.fill();
+      blob(c, 0.4 * s, -21.0 * s, 7.8 * s, 13.6 * s, '#2c5630');
+      blob(c, -0.8 * s, -23.0 * s, 6.0 * s, 11.0 * s, '#396c3a');
+      blob(c, -1.8 * s, -26.0 * s, 4.2 * s, 7.6 * s, '#4a8245');
+      blob(c, -2.4 * s, -29.0 * s, 2.6 * s, 4.6 * s, '#62994f');
+      c.fillStyle = 'rgba(16,40,20,.28)';
+      c.beginPath(); c.arc(3.2 * s, -19.0 * s, 1.1 * s, 0, TAU); c.arc(2.4 * s, -25.0 * s, 0.9 * s, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(170,212,128,.42)';
+      c.beginPath(); c.arc(-3.2 * s, -31.4 * s, 1.0 * s, 0, TAU); c.arc(-1.6 * s, -27.0 * s, 0.8 * s, 0, TAU); c.fill();
     }
+    c.restore();
   };
 
   iso.rocks = function (tx, ty, z, level, seed) {
@@ -224,19 +319,34 @@
     var bx = iso.bx(tx, ty), by = iso.by(tx, ty, z);
     var n = 1 + Math.round(level * 2);
     for (var k = 0; k < n; k++) {
-      var rx = bx + (iso.hash(tx * 5 + k + seed, ty * 2) - 0.5) * 30;
-      var ry = by + 6 + (iso.hash(tx * 2 + seed, ty * 5 + k) - 0.5) * 14;
-      var rs = (5 + iso.hash(tx + k + seed, ty + k * 3) * 4) * (0.55 + 0.5 * level);
-      c.fillStyle = 'rgba(20,18,10,.25)';
-      c.beginPath(); c.ellipse(rx + 2, ry + rs * 0.35, rs * 1.25, rs * 0.5, 0, 0, TAU); c.fill();
-      c.fillStyle = k % 2 ? '#9aa0a2' : '#b3b9bc';
-      c.beginPath();
-      c.moveTo(rx - rs, ry); c.lineTo(rx - rs * 0.55, ry - rs * 0.95); c.lineTo(rx + rs * 0.15, ry - rs * 1.15);
-      c.lineTo(rx + rs * 0.9, ry - rs * 0.5); c.lineTo(rx + rs, ry); c.closePath(); c.fill();
-      c.fillStyle = 'rgba(255,255,255,.28)';
-      c.beginPath(); c.moveTo(rx - rs * 0.55, ry - rs * 0.95); c.lineTo(rx + rs * 0.15, ry - rs * 1.15); c.lineTo(rx + rs * 0.1, ry - rs * 0.6); c.lineTo(rx - rs * 0.5, ry - rs * 0.45); c.closePath(); c.fill();
-      c.strokeStyle = 'rgba(60,62,58,.55)'; c.lineWidth = 0.8;
-      c.beginPath(); c.moveTo(rx - rs, ry); c.lineTo(rx - rs * 0.55, ry - rs * 0.95); c.lineTo(rx + rs * 0.15, ry - rs * 1.15); c.lineTo(rx + rs * 0.9, ry - rs * 0.5); c.lineTo(rx + rs, ry); c.closePath(); c.stroke();
+      var hx = iso.hash(tx * 5 + k + seed, ty * 2 + k), hy = iso.hash(tx * 2 + seed + k, ty * 5 + k * 3), hs = iso.hash(tx + k * 7 + seed, ty + k * 3 + 2);
+      var rx = bx + (hx - 0.5) * 28, ry = by + 6 + (hy - 0.5) * 13;
+      var rs = (6 + hs * 4.5) * (0.55 + 0.5 * level);
+      // ground shadow to the lower right
+      c.fillStyle = 'rgba(16,14,8,.28)';
+      c.beginPath(); c.ellipse(rx + 2.6, ry + rs * 0.3, rs * 1.35, rs * 0.52, 0, 0, TAU); c.fill();
+      var top = [rx - rs * 0.15, ry - rs * 1.15], tl = [rx - rs * 0.78, ry - rs * 0.62], tr = [rx + rs * 0.70, ry - rs * 0.72];
+      var ml = [rx - rs, ry - rs * 0.05], mr = [rx + rs * 0.92, ry - rs * 0.10];
+      var bl = [rx - rs * 0.70, ry + rs * 0.28], br = [rx + rs * 0.72, ry + rs * 0.26];
+      var mid = [rx + rs * 0.10, ry + rs * 0.24];
+      // mid body
+      iso.poly([tl, top, tr, mr, br, bl, ml], k % 2 ? '#8f918d' : '#9a9c98');
+      // dark right / under face
+      iso.poly([top, tr, mr, br, mid, [rx + rs * 0.06, ry - rs * 0.52]], k % 2 ? '#5a5d59' : '#626560');
+      // light top-left face
+      iso.poly([ml, tl, top, [rx - rs * 0.10, ry - rs * 0.50], [rx - rs * 0.38, ry + rs * 0.06]], k % 2 ? '#c4c7c1' : '#bfc2bc');
+      // bright cap
+      iso.poly([tl, top, [rx - rs * 0.20, ry - rs * 0.62], [rx - rs * 0.58, ry - rs * 0.52]], 'rgba(255,255,248,.40)');
+      // crack and outline
+      c.strokeStyle = 'rgba(38,40,38,.50)'; c.lineWidth = 0.9;
+      c.beginPath(); c.moveTo(rx - rs * 0.22, ry - rs * 0.66); c.lineTo(rx + rs * 0.14, ry - rs * 0.10); c.lineTo(rx + rs * 0.02, ry + rs * 0.22); c.stroke();
+      c.strokeStyle = 'rgba(46,48,44,.55)'; c.lineWidth = 0.8; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(tl[0], tl[1]); c.lineTo(top[0], top[1]); c.lineTo(tr[0], tr[1]); c.lineTo(mr[0], mr[1]); c.lineTo(br[0], br[1]); c.lineTo(bl[0], bl[1]); c.lineTo(ml[0], ml[1]); c.closePath(); c.stroke();
+      // moss at the foot on some rocks
+      if (hs > 0.52) {
+        c.fillStyle = 'rgba(98,128,62,.55)';
+        c.beginPath(); c.ellipse(rx - rs * 0.34, ry + rs * 0.18, rs * 0.36, rs * 0.16, -0.2, 0, TAU); c.fill();
+      }
     }
   };
 
