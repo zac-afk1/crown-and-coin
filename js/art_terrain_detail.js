@@ -56,6 +56,7 @@
     var fill;
     if (kind === T.SAND) fill = lit ? '#cdb482' : '#a38d64';
     else if (kind === T.STONE) fill = lit ? '#a8a59b' : '#79766e';
+    else if (kind === T.GOLD) fill = lit ? '#c9a24a' : '#8f6a2e';
     else if (kind === T.BRIDGE) fill = lit ? '#8c653a' : '#5e4226';
     else if (h <= 7) fill = lit ? '#74984f' : '#55773f';
     else fill = lit ? '#9a815d' : '#6f5b45';
