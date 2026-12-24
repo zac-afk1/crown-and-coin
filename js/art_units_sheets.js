@@ -13,7 +13,11 @@
   var hand = K.hand, drawLeg = K.drawLeg, drawArm = K.drawArm;
   var drawCav = K.drawCav, drawFoot = K.drawFoot, drawRam = K.drawRam, drawTreb = K.drawTreb;
   // ---------- frame sheets ----------
+  // Roles with a dedicated painter. Any new or renamed role falls back to the peasant art.
+  var PAINT_ROLES = { peasant: 1, spearman: 1, archer: 1, crossbow: 1, manatarms: 1, knight: 1, horseman: 1, ram: 1, trebuchet: 1, support: 1 };
+  function artRole(role) { return PAINT_ROLES[role] ? role : 'peasant'; }
   function drawRole(c, role, C, act, f, n) {
+    role = artRole(role);
     if (role === 'knight' || role === 'horseman') drawCav(c, role, C, act, f);
     else if (role === 'ram') drawRam(c, C, act, f);
     else if (role === 'trebuchet') drawTreb(c, C, act, f);
@@ -22,6 +26,7 @@
 
   var sheets = {}, sheetCount = 0, bakeErrors = 0;
   function getSheet(civId, role) {
+    role = artRole(role);
     var key = civId + ':' + role;
     if (sheets[key]) return sheets[key];
     var cv = document.createElement('canvas');

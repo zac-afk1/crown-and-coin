@@ -73,6 +73,7 @@
         var t = tiles[idx];
         if (t === T.FOREST && amt[idx] > 0) items.push({ k: 'tree', d: tx + ty + 0.9, tx: tx, ty: ty, f: amt[idx] / CC.REGROW.amt });
         else if (t === T.STONE && amt[idx] > 0) items.push({ k: 'rock', d: tx + ty + 0.55, tx: tx, ty: ty, f: amt[idx] / 140 });
+        else if (t === T.GOLD && amt[idx] > 0) items.push({ k: 'goldrock', d: tx + ty + 0.55, tx: tx, ty: ty, f: amt[idx] / 140 });
       }
     }
     var topFn = A.buildingTop || function () { return 50; };
@@ -110,6 +111,8 @@
         iso.tree(it.tx + 0.5, it.ty + 0.5, te, 9, 0.5 + 0.5 * Math.max(0.35, Math.min(1, it.f)));
       } else if (it.k === 'rock') {
         iso.rocks(it.tx + 0.5, it.ty + 0.5, elev[it.ty * w.w + it.tx], Math.max(0.25, Math.min(1, it.f)), 0);
+      } else if (it.k === 'goldrock') {
+        iso.goldRocks(it.tx + 0.5, it.ty + 0.5, elev[it.ty * w.w + it.tx], Math.max(0.25, Math.min(1, it.f)), 0);
       } else if (it.k === 'b') {
         A.drawBuilding(it.o, state, {});
       } else if (it.k === 'u') {
