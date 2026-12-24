@@ -2,10 +2,17 @@
  * Owner: villagers. Training at the Town Centre, jobs at buildings or resource
  * tiles, walking to the workplace, the worker yield tick, population rules and
  * idle villagers. No DOM access here.
+ *
+ * A villager unit is role 'peasant'. Job fields on the unit:
+ *   jobId    - building id when working at a building (also in b.workers)
+ *   jobKind  - null | 'building' | 'tile'
+ *   jobTx/jobTy - resource tile when jobKind === 'tile'
+ *   workState - 'idle' | 'walk' | 'working'
+ *   jobStand - {x, y} tile point where the villager works
  */
 (function (CC) {
   'use strict';
-  var B = CC.BUILDINGS, T = CC.T;
+  var B = CC.BUILDINGS, T = CC.T, TAU = Math.PI * 2;
 
   function dist(ax, ay, bx, by) { var dx = ax - bx, dy = ay - by; return Math.sqrt(dx * dx + dy * dy); }
 
@@ -26,6 +33,7 @@
   function init(state) {
     state.villQueue = [];
     normalize(state);
+    // task the rival's starting villagers to the rival farm and lodge
     var n = 0;
     for (var i = 0; i < state.units.length; i++) {
       var u = state.units[i];
@@ -42,6 +50,9 @@
     return null;
   }
 
+  function isAlive(state, id) { var u = CC.battle.lookupUnit(state, id); return !!(u && u.role === 'peasant' && u.side === 'player'); }
+
+  // ---------- population ----------
   function popUsed(state) {
     var n = 0, i;
     for (i = 0; i < state.units.length; i++) { var u = state.units[i]; if (!u.dead && u.side === 'player') n++; }
@@ -66,6 +77,7 @@
     return n;
   }
 
+  // ---------- training villagers at the Town Centre ----------
   function trainVillager(state) {
     if (state.status !== 'playing') return { ok: false, msg: 'The game is over' };
     var tc = tcOf(state, 'player');
@@ -94,11 +106,12 @@
     q[0].t -= dt;
     if (q[0].t > 0) return;
     q.shift();
-    spawnVillager(state, 'player', tc.x + 1.5, tc.y + 3.4);
+    var u = spawnVillager(state, 'player', tc.x + 1.5, tc.y + 3.4);
     CC.event(state, 'A new villager is ready. Tap a building or a resource tile to give a job.', 'good');
     state.stats.recruited = (state.stats.recruited || 0) + 1;
   }
 
+  // ---------- job helpers ----------
   function resourceAt(state, tx, ty) {
     tx = Math.floor(tx); ty = Math.floor(ty);
     var w = state.world;
@@ -113,6 +126,7 @@
   function buildingCenter(b) { return { x: b.x + b.w / 2, y: b.y + b.h / 2 }; }
 
   function freeTileNear(state, tx, ty, bx, by) {
+    // nearest walkable tile around (tx, ty) to the point (bx, by)
     var w = state.world, best = null, bestD = 1e9;
     for (var r = 1; r <= 3 && !best; r++) {
       for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
@@ -140,7 +154,7 @@
         if (CC.city.buildingAtTile(state, x, y)) continue;
         var dx = x + 0.5 - c.x, dy = y + 0.5 - c.y, d = dx * dx + dy * dy;
         var du = dist(x + 0.5, y + 0.5, u.x, u.y);
-        var score = d + du * 0.05 + Math.abs(dx - dy) * 0.4;
+        var score = d + du * 0.05 + Math.abs(dx - dy) * 0.4;   // favour the front faces
         if (score < bestD) { bestD = score; best = { x: x + 0.5, y: y + 0.5 }; }
       }
       if (best) break;
@@ -169,6 +183,7 @@
     }
   }
 
+  // Stop a villager's job (player move order, remove worker, building lost).
   function untask(state, unitId) {
     var u = CC.battle.lookupUnit(state, unitId);
     if (!u || u.role !== 'peasant') return;
@@ -199,7 +214,8 @@
     }
   }
 
-  function taskBuilding(state, ids, b) {
+  // ---------- tasking ----------
+  function taskBuilding(state, ids, b, quiet) {
     var def = B[b.type], slots = def.workers || 0;
     if (!slots) return { ok: false, reason: def.name + ' has no worker jobs' };
     if (b.side !== 'player') return { ok: false, reason: 'Not your building' };
@@ -226,7 +242,7 @@
     tx = Math.floor(tx); ty = Math.floor(ty);
     var res = resourceAt(state, tx, ty);
     if (!res) return { ok: false, reason: 'Nothing to gather here' };
-    var assigned = 0, i, u, c = { x: tx + 0.5, y: ty + 0.5 };
+    var assigned = 0, i, u, w = state.world, c = { x: tx + 0.5, y: ty + 0.5 };
     for (i = 0; i < ids.length; i++) {
       u = CC.battle.lookupUnit(state, ids[i]);
       if (!u || u.side !== 'player' || u.role !== 'peasant') continue;
@@ -268,6 +284,7 @@
     return { ok: true };
   }
 
+  // Idle villagers of the player, in unit order.
   function idleVillagers(state) {
     var out = [];
     for (var i = 0; i < state.units.length; i++) {
@@ -277,6 +294,7 @@
     return out;
   }
 
+  // ---------- rival villagers (fair AI economy) ----------
   function taskRival(state, u, n) {
     var wants = (n % 2 === 0) ? 'farm' : 'woodcutter';
     var b = null, i;
@@ -299,9 +317,13 @@
     return true;
   }
 
+  // ---------- per-tick jobs ----------
   function tickVillager(state, u, dt) {
     if (u.role !== 'peasant' || u.routing) return;
-    if (!u.jobKind) return;
+    if (!u.jobKind) {
+      // idle: marker shows on the map
+      return;
+    }
     if (u.jobKind === 'building') {
       var b = CC.battle.lookupBuilding(state, u.jobId);
       if (!b) { clearJob(u); sendIdleHome(state, u); return; }
@@ -347,12 +369,14 @@
     }
   }
 
+  // Direct gathering from a resource tile by a working villager.
   function tickTileGather(state, u, dt) {
     if (u.role !== 'peasant' || u.jobKind !== 'tile' || u.workState !== 'working' || u.routing) return;
-    var w = state.world, i = u.jobTy * w.w + u.jobTx;
+    var w = state.world, i = u.jobTy * w.w + u.jobTx, t = w.tiles[i];
     var res = resourceAt(state, u.jobTx, u.jobTy);
     if (!res) return;
     var time = res.kind === 'forest' ? 1.5 : res.kind === 'stone' ? 2.0 : 2.6;
+    if (res.kind === 'food') time = 1.8;
     var stock = u.side === 'player' ? state.res : (state.ai.res || null);
     if (!stock) return;
     u.gatherT = (u.gatherT || 0) + dt;
@@ -381,6 +405,7 @@
       tickVillager(state, u, dt);
       if (!u.dead) tickTileGather(state, u, dt);
     }
+    // prune dead or reassigned workers from building slots
     for (var j = 0; j < state.buildings.length; j++) {
       var b = state.buildings[j];
       if (!b.workers || !b.workers.length) continue;
