@@ -170,8 +170,9 @@
     var html = '';
     CC.CIVS.forEach(function (civ) {
       html += '<button type="button" class="civ-card" data-act="civ" data-id="' + civ.id + '" aria-pressed="false">' +
-        shieldSvg(civ) +
-        '<span class="grow"><span class="cname">' + esc(civ.name) + '</span><br><span class="cbonus">' + esc(civ.bonusText[0]) + '</span></span></button>';
+        '<span class="civ-rod" aria-hidden="true"></span>' +
+        '<span class="shield-wrap">' + shieldSvg(civ) + '</span>' +
+        '<span class="grow civ-txt"><span class="cname">' + esc(civ.name) + '</span><span class="cbonus">' + esc(civ.bonusText[0]) + '</span></span></button>';
     });
     els.civGrid.innerHTML = html;
   }
@@ -230,6 +231,24 @@
     if (!out) { closePanel(); return; }
     if (force) panelScroll = 0;
     els.panelTitle.textContent = out.title;
+    if (els.panelCrest) {
+      var crest = '';
+      if (panel === 'inspect' && game.inspect) {
+        var ins = game.inspect;
+        if (ins.kind === 'unit') {
+          var iu = CC.battle.lookupUnit(st, ins.id);
+          crest = iu ? '<span class="crest-portrait">' + unitIco(iu.role) + '</span>' : '';
+        } else {
+          var ib = CC.battle.lookupBuilding(st, ins.id);
+          crest = ib ? '<span class="crest-portrait">' + bico(ib.type) + '</span>' : '';
+        }
+      } else {
+        var cmap = { town: 'town', build: 'build', trade: 'trade', army: 'army', menu: 'menu' };
+        crest = '<span class="crest-ico">' + ico(cmap[panel] || 'crown') + '</span>';
+      }
+      els.panelCrest.innerHTML = crest;
+    }
+    els.panel.classList.toggle('inspecting', panel === 'inspect');
     els.panelBody.innerHTML = out.body;
     if (!force) els.panelBody.scrollTop = panelScroll;
     els.panelBody.scrollTop = force ? 0 : panelScroll;
@@ -262,7 +281,7 @@
     els.objGoldBar.style.width = gp + '%';
     els.objGoldBar.parentNode.classList.toggle('done', r.gold >= gGoal);
     els.objGoldTxt.textContent = CC.fmt(r.gold) + '/' + gGoal;
-    els.btnPause.textContent = game.paused ? '▶' : 'II';
+    els.btnPause.innerHTML = ico(game.paused ? 'play' : 'pause');
     els.btnPause.classList.toggle('paused', !!game.paused);
     els.btnSpeed.textContent = game.speed + '×';
   }
@@ -318,6 +337,10 @@
       title = units.length + ' units selected';
       sub = parts.join(', ') + ' · ' + (stance === 'hold' ? 'Holding position' : 'Attack on sight');
     }
+    if (els.selPortrait) {
+      els.selPortrait.innerHTML = units.length === 1 ? unitIco(units[0].role) : ico('army', 'lg');
+      els.selPortrait.classList.toggle('multi', units.length !== 1);
+    }
     els.selInfo.innerHTML = '<b>' + esc(title) + '</b>' + esc(sub);
     els.btnStance.textContent = stance === 'hold' ? 'Hold' : 'Attack';
     els.btnStance.title = 'Toggle stance (currently ' + (stance === 'hold' ? 'hold position' : 'attack on sight') + ')';
@@ -335,6 +358,7 @@
     els.selBar.classList.add('hidden');
     els.buildBar.classList.add('hidden');
     els.toasts.innerHTML = '';
+    if (CC.artFx) CC.artFx.clear();
     panel = null; panelHold = false;
     markNav();
     els.help.classList.add('hidden');
@@ -349,6 +373,7 @@
     els.end.classList.add('hidden');
     els.title.classList.remove('hidden');
     els.toasts.innerHTML = '';
+    if (CC.artFx) CC.artFx.clear();
     panel = null;
     refreshContinue();
     var info = CC.save.info();
@@ -383,6 +408,10 @@
     seal = won ? '♛' : '✕';
     $('endSeal').textContent = seal;
     $('endSeal').classList.toggle('lose', !won);
+    els.end.classList.toggle('won', won);
+    els.end.classList.toggle('lost', !won);
+    var endCard = els.end.querySelector('.card');
+    if (endCard) { endCard.classList.toggle('won', won); endCard.classList.toggle('lost', !won); }
     $('endTitle').textContent = title;
     $('endText').textContent = text;
     var stats = st.stats || {};
@@ -507,7 +536,19 @@
     els.btnFoe.innerHTML = ico('foe');
     els.objProsperIco.innerHTML = ico('crown', 'sm');
     els.objGoldIco.innerHTML = ico('gold', 'sm');
-    els.btnPause.innerHTML = 'II';
+    els.btnPause.innerHTML = ico('pause');
+    // drawn crest in the sheet banner and a portrait in the selection bar
+    var head = els.panel.querySelector('.panel-head');
+    if (head) {
+      els.panelCrest = document.createElement('span');
+      els.panelCrest.className = 'panel-crest';
+      els.panelCrest.setAttribute('aria-hidden', 'true');
+      head.insertBefore(els.panelCrest, head.firstChild);
+    }
+    els.selPortrait = document.createElement('span');
+    els.selPortrait.className = 'sel-portrait';
+    els.selPortrait.setAttribute('aria-hidden', 'true');
+    els.selBar.insertBefore(els.selPortrait, els.selBar.firstChild);
     buildCivGrid();
     loadSound();
     document.addEventListener('click', onClick);
@@ -523,12 +564,13 @@
     document.addEventListener('visibilitychange', function () { if (document.hidden && game.mode === 'playing') game.saveNow(true); });
   }
 
-  function frame() {
+  function frame(dt) {
     if (game.mode !== 'playing' || !game.state) return;
     var st = game.state;
     refreshHud(st);
     refreshBars(st);
     drainEvents(st);
+    if (CC.artFx) CC.artFx.frame(dt);
     if (panel && !panelHold) {
       panelT++;
       if (panelT % 8 === 0) renderPanel(false);   // about 4 times a second at 30 fps
