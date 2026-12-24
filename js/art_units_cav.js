@@ -6,7 +6,7 @@
 (function (CC) {
   'use strict';
   var K = CC.unitArtKit, sh = K.sh, circ = K.circ, ell = K.ell, line = K.line, poly = K.poly, rect = K.rect, INK = K.INK;
-  var shield = K.shield, emblem = K.emblem, helm = K.helm, hat = K.hat;
+  var shield = K.shield, emblem = K.emblem, helm = K.helm, hat = K.hat, plume = K.plume, pattern = K.pattern;
   var hand = K.hand, drawLeg = K.drawLeg, drawArm = K.drawArm, drawTool = K.drawTool;
   // ---------- cavalry: heavy knight on a barded warhorse, light horseman ----------
   var GAL = {
@@ -38,14 +38,14 @@
     var mane = isKnight ? '#2c1d12' : sh(hc, 0.5);
     var gallop = (act === 'walk' || act === 'carry' || act === 'attack');
     var g = gallop ? GAL : HIDLE;
-    var gi = gallop ? f : (act === 'hurt' ? f : (act === 'die' ? 0 : f % 4));
+    var gi = gallop ? (f < 6 ? f : f - 4) : (act === 'hurt' ? f : (act === 'die' ? 0 : f % 4));
     if (gi >= g.bob.length) gi = g.bob.length - 1;
     var bob = g.bob[gi], pitch = g.pitch ? g.pitch[gi] : 0;
-    var tailA = g.tail[gallop ? f : (act === 'hurt' || act === 'die' ? 0 : f % 4)];
+    var tailA = g.tail[gallop ? (f % 6) : (act === 'hurt' || act === 'die' ? 0 : f % 4)];
     var nod = g.nod ? g.nod[act === 'hurt' || act === 'die' ? 0 : f % 4] : 0;
     var sinkA = [0, 0.6, 2.2, 4.6, 6.4, 7.0], rotA = [0.0, 0.08, 0.24, 0.42, 0.52, 0.54];
     if (act === 'hurt') { pitch += [-0.22, -0.06][f]; bob += [-2.4, -0.6][f]; nod -= [0.3, 0.1][f]; }
-    if (act === 'attack') { pitch += [-0.05, -0.06, 0.02, 0.09, 0.06, 0.02][f]; bob += [0, -0.4, 0.4, 0.8, 0.4, 0][f]; }
+    if (act === 'attack') { pitch += [-0.04, -0.06, -0.03, 0.02, 0.10, 0.07, 0.03, 0.0][f]; bob += [0, -0.3, -0.5, 0.0, 0.9, 0.6, 0.3, 0.1][f]; }
     if (act === 'die') { c.save(); c.translate(0, -sinkA[f]); c.rotate(rotA[f]); }
 
     c.save();
@@ -126,10 +126,11 @@
     // ----- rider -----
     var lean, armF, elbF, armB, elbB, lAng, ph = 0;
     if (act === 'attack') {
-      lean = [0.02, 0.06, 0.14, 0.24, 0.2, 0.1][f];
-      armF = [0.7, 1.0, 1.2, 1.3, 1.25, 1.0][f]; elbF = [1.2, 0.9, 0.5, 0.2, 0.3, 0.7][f];
-      armB = [0.6, 0.8, 1.0, 1.1, 1.0, 0.8][f]; elbB = [1.3, 1.2, 0.9, 0.6, 0.7, 1.0][f];
-      lAng = isKnight ? [0.25, 0.6, 0.92, 1.04, 1.0, 0.8][f] : [0.15, 0.5, 0.92, 1.18, 1.12, 0.8][f];
+      // couch the lance, charge, pass the tip through the target, then ride on
+      lean = [0.0, 0.04, 0.10, 0.18, 0.26, 0.22, 0.14, 0.06][f];
+      armF = [0.6, 0.85, 1.1, 1.25, 1.32, 1.25, 1.05, 0.85][f]; elbF = [1.3, 1.05, 0.75, 0.4, 0.16, 0.3, 0.65, 1.05][f];
+      armB = [0.5, 0.7, 0.9, 1.05, 1.12, 1.02, 0.86, 0.68][f]; elbB = [1.35, 1.25, 1.05, 0.78, 0.55, 0.7, 0.95, 1.2][f];
+      lAng = isKnight ? [0.2, 0.5, 0.82, 1.0, 1.06, 1.0, 0.86, 0.65][f] : [0.1, 0.45, 0.82, 1.1, 1.22, 1.14, 0.95, 0.7][f];
     } else if (act === 'hurt') {
       lean = [-0.24, -0.06][f]; armF = [0.5, 0.8][f]; elbF = [1.5, 1.1][f]; armB = [1.1, 0.8][f]; elbB = [1.0, 1.0][f]; lAng = [0.5, 0.2][f];
     } else if (act === 'die') {
@@ -163,11 +164,18 @@
       // surcoat over the plate
       poly(c, [[rshx + rprx * 0.6, rshy + rpry * 0.6], [rshx + rprx * 5.8, rshy + rpry * 5.8], [rHipX + rprx * 5.6, rHipY + rpry * 5.6], [rHipX + rprx * 0.6, rHipY + rpry * 0.6]], M, D, 0.9);
       line(c, rshx + rprx * 3.4, rshy + rpry * 3.4 + 1.4, rHipX + rprx * 3.6 + 1.0, rHipY + rpry * 3.6 - 0.6, T, 1.6);
+      pattern(c, C, [rshx + rprx * 2.2 + 0.4, rshy + rpry * 2.2 + 2.0], [rHipX + rprx * 2.4 + 0.4, rHipY + rpry * 2.4 - 1.0], 4.0);
       // pauldron
       ell(c, rsF[0] - 0.8, rsF[1] - 0.6, 3.6, 3.0, 0.2, C.steelL, C.steelD, 0.9);
     } else {
       line(c, rshx + rprx * 2.6, rshy + rpry * 2.6 + 1.2, rHipX + rprx * 2.8, rHipY + rpry * 2.8 - 0.8, T, 1.7);
+      pattern(c, C, [rshx + rprx * 2.0 + 0.4, rshy + rpry * 2.0 + 1.6], [rHipX + rprx * 2.2 + 0.4, rHipY + rpry * 2.2 - 0.6], 4.2);
       line(c, rHipX - rprx * 5.0, rHipY - rpry * 5.0 - 0.2, rHipX + rprx * 5.2 + 0.3, rHipY + rpry * 5.2 - 0.2, '#3a2413', 2.0);
+    }
+    // civ cloak trailing behind the rider (Byzantium)
+    if (S.cloak) {
+      var csw = (gallop ? ((f % 2) ? 2.6 : 0.8) : 0.6);
+      poly(c, [[rshx - rprx * 4.2 - 0.6, rshy + 1.4], [rshx - 11.5 - csw, rshy + 12.0], [rshx - 6.4 - csw * 0.6, rshy + 16.5], [rHipX - 2.2, rHipY + 3.0], [rshx - 1.0, rshy + 2.4]], D, T, 0.9);
     }
 
     // rider head
@@ -183,10 +191,11 @@
       line(c, rhcx - 3.6, rhcy - 3.6, rhcx + 1.6, rhcy - 4.6, C.steelL, 1.1);
       line(c, rhcx - 2.6, rhcy - 1.0, rhcx - 0.6, rhcy + 1.8, T, 1.2);
       // plume streaming back
-      ell(c, rhcx - 4.6, rhcy - 7.2, 5.4, 2.2, -0.5, T, C.goldD, 0.8);
-      ell(c, rhcx - 8.0, rhcy - 5.4, 3.6, 1.8, -0.2, M, D, 0.7);
+      plume(c, C, rhcx - 2.6, rhcy - 6.6, 11, gallop ? ((f % 2) ? 1.4 : -0.6) : 0.4);
+      ell(c, rhcx - 8.4, rhcy - 6.4, 3.6, 1.8, -0.2, M, D, 0.7);
     } else {
       helm(c, C, S.helm, rhcx, rhcy);
+      if (C.id !== 'castile' && C.id !== 'ottoman') plume(c, C, rhcx - 2.4, rhcy - 5.4, 8, gallop ? ((f % 2) ? 1.2 : -0.5) : 0.3);
     }
     c.restore();
 
