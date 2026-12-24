@@ -155,9 +155,77 @@
     };
   }
 
+  // ---------- elevation (purely presentational: the angled view uses it for hills, banks and cliffs)
+  // Kept off the saved data: w.elev is a non-enumerable Uint8Array (pixels, base scale) rebuilt from w.tiles on demand.
+  function ihash(x, y, seed) {
+    var h = (x * 374761393 + y * 668265263 + (seed | 0) * 1442695041) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+  function vnoise(x, y, seed) {
+    var s = 6;
+    var gx = x / s, gy = y / s, x0 = Math.floor(gx), y0 = Math.floor(gy), fx = gx - x0, fy = gy - y0;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    var a = ihash(x0, y0, seed), b = ihash(x0 + 1, y0, seed), c = ihash(x0, y0 + 1, seed), d = ihash(x0 + 1, y0 + 1, seed);
+    var top = a + (b - a) * fx, bot = c + (d - c) * fx;
+    return top + (bot - top) * fy;
+  }
+  function ensureElev(w) {
+    if (w.elev) return w.elev;
+    var W = w.w, H = w.h, tiles = w.tiles, N = W * H, i, x, y;
+    // distance (in tiles) to the nearest water or bridge
+    var dist = new Uint8Array(N), q = new Int32Array(N), qh = 0, qt = 0;
+    for (i = 0; i < N; i++) dist[i] = 255;
+    for (i = 0; i < N; i++) {
+      if (tiles[i] === T.WATER || tiles[i] === T.BRIDGE) { dist[i] = 0; q[qt++] = i; }
+    }
+    while (qh < qt) {
+      var u = q[qh++], ux = u % W, uy = (u / W) | 0, d1 = dist[u] + 1;
+      if (ux > 0 && dist[u - 1] > d1) { dist[u - 1] = d1; q[qt++] = u - 1; }
+      if (ux < W - 1 && dist[u + 1] > d1) { dist[u + 1] = d1; q[qt++] = u + 1; }
+      if (uy > 0 && dist[u - W] > d1) { dist[u - W] = d1; q[qt++] = u - W; }
+      if (uy < H - 1 && dist[u + W] > d1) { dist[u + W] = d1; q[qt++] = u + W; }
+    }
+    var elev = new Uint8Array(N), seed = w.seed || 0;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      i = y * W + x;
+      var t = tiles[i], e;
+      if (t === T.WATER) { e = 0; }
+      else if (t === T.SAND) { e = 4; }
+      else if (t === T.BRIDGE) { e = 12; }
+      else {
+        var d = dist[i] === 255 ? 6 : dist[i];
+        var base = 12 + Math.min(Math.max(d - 1, 0), 5) * 4;      // 12 .. 32 px above the water
+        var hill = Math.max(0, vnoise(x, y, seed + 7) - 0.5) * 2.4 * 18;   // smooth grassy hills, up to ~21 px
+        if (inReserved(x, y, 2)) hill *= 0.25;                    // keep both town sites gentle
+        e = Math.round((base + hill) / 4) * 4;
+        if (e < 8) e = 8;
+      }
+      elev[i] = e;
+    }
+    try {
+      Object.defineProperty(w, 'elev', { value: elev, enumerable: false, configurable: true, writable: true });
+    } catch (err) { w.elev = elev; }
+    return elev;
+  }
+  // Smooth elevation (base pixels) at a continuous tile position, for units, carts and buildings.
+  function elevAt(w, x, y) {
+    var e = ensureElev(w), W = w.w, H = w.h;
+    var fx = x - 0.5, fy = y - 0.5;
+    var x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+    if (x0 < 0) x0 = 0; else if (x0 > W - 1) x0 = W - 1;
+    if (y0 < 0) y0 = 0; else if (y0 > H - 1) y0 = H - 1;
+    var x1 = Math.min(W - 1, x0 + 1), y1 = Math.min(H - 1, y0 + 1);
+    var a = e[y0 * W + x0], b = e[y0 * W + x1], c = e[y1 * W + x0], d = e[y1 * W + x1];
+    var top = a + (b - a) * tx, bot = c + (d - c) * tx;
+    return top + (bot - top) * ty;
+  }
+
   CC.world = {
     gen: gen,
     prebuilt: prebuilt,
+    ensureElev: ensureElev,
+    elevAt: elevAt,
     tileAt: function (w, tx, ty) {
       if (tx < 0 || ty < 0 || tx >= w.w || ty >= w.h) return -1;
       return w.tiles[ty * w.w + tx];
