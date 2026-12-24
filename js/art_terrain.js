@@ -128,6 +128,7 @@
     if (t === T.BRIDGE) { det().bridgeTop(c, x, y, e, A, B, C, D, tX, tY, tMx, tMy); return; }
     if (t === T.SAND) { sandTop(c, x, y, e, A, B, C, D, tX, tY, tMx, tMy); return; }
     if (t === T.STONE) { stoneTop(c, x, y, e, A, B, C, D); return; }
+    if (t === T.GOLD) { goldTop(c, x, y, e, A, B, C, D); return; }
     // grass, forest and road share the grass top as their base
     var isForest = (t === T.FOREST);
     fillTop(c, A, B, C, D, grassBase(x, y, isForest));
@@ -278,6 +279,31 @@
       var px = cx + (hash(x * 13 + k * 7, y * 17 + k) - 0.5) * 34, py = cy + (hash(x * 11 + k, y * 7 + k * 9) - 0.5) * 14;
       c.fillStyle = k % 2 ? 'rgba(226,224,214,.5)' : 'rgba(60,58,52,.35)';
       c.beginPath(); c.ellipse(px, py, 1.6 + k * 0.3, 0.9 + k * 0.15, 0, 0, TAU); c.fill();
+    }
+  }
+
+  // ---------- gold deposit ground ----------
+  function goldTop(c, x, y, e, A, B, C, D) {
+    var n = vnoise(x * 0.45 + 5, y * 0.45, 67), j = (hash(x + 7, y + 1) - 0.5) * 0.2;
+    fillTop(c, A, B, C, D, mix('#b98a3a', '#d1aa52', clamp01(n + j)));
+    var cx = (A[0] + C[0]) / 2, cy = (A[1] + C[1]) / 2, k;
+    // dark ore veins
+    c.strokeStyle = 'rgba(104,74,28,.45)'; c.lineWidth = 1.0;
+    for (k = 0; k < 2; k++) {
+      var sx = cx + (hash(x * 7 + k * 3, y * 5 + 1) - 0.5) * 24, sy = cy + (hash(x * 3 + k, y * 11 + k * 5) - 0.5) * 10;
+      c.beginPath(); c.moveTo(sx, sy);
+      c.lineTo(sx + 5 + hash(x + k, y + 3) * 5, sy + 1.2); c.lineTo(sx + 10 + hash(x + 3, y + k) * 5, sy - 1.4); c.stroke();
+    }
+    // soft shadow patch under the live rock outcrop
+    c.fillStyle = 'rgba(80,58,20,.28)';
+    c.beginPath(); c.ellipse(cx, cy + 1, 15, 7, 0, 0, TAU); c.fill();
+    // embedded gold nuggets and glints
+    for (k = 0; k < 5; k++) {
+      var px = cx + (hash(x * 13 + k * 7, y * 17 + k) - 0.5) * 32, py = cy + (hash(x * 11 + k, y * 7 + k * 9) - 0.5) * 13;
+      var pr = 1.3 + hash(x * 3 + k * 5, y * 2 + k * 7) * 1.3;
+      c.fillStyle = 'rgba(96,68,24,.5)'; c.beginPath(); c.ellipse(px + 0.5, py + 0.6, pr * 1.15, pr * 0.7, 0, 0, TAU); c.fill();
+      c.fillStyle = k % 2 ? '#f6d564' : '#ffe896'; c.beginPath(); c.arc(px, py, pr, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(255,252,226,.8)'; c.beginPath(); c.arc(px - pr * 0.3, py - pr * 0.3, pr * 0.38, 0, TAU); c.fill();
     }
   }
 
