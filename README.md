@@ -53,8 +53,12 @@ Scripts are classic `<script>` tags sharing the `CC` namespace, loaded in depend
 | `js/battle.js` | Units: spawning, recruiting, movement, targeting, combat, counters, stances, morale and rout, projectiles, towers. |
 | `js/ai.js` | Rival garrison, war waves, assault orders, reinforcements. |
 | `js/save.js` | Save/load to `localStorage` (one slot, versioned), save info for the Continue button. |
-| `js/render.js` | Canvas drawing of terrain, buildings, units and effects, camera, pointer and key input, markers. |
-| `js/ui.js` | HUD, toasts, bottom sheets (Town, Build, Trade, Army, Menu, Inspect), title, help and end screens, sound. |
+| `js/icons.js` | Inline SVG icons: resources, buildings, unit roles, heraldic emblems and civ shields. |
+| `js/render.js` | Canvas map core: terrain drawing, camera, pointer / touch / key input, markers; exposes drawing helpers as `CC.art`. |
+| `js/render_buildings.js` | Canvas art for every building type (smoke, damage, warning signs). |
+| `js/render_units.js` | Canvas art for units, projectiles, trade cart, selection rings, order lines and the build ghost; scene draw order. |
+| `js/ui.js` | DOM shell: title, HUD, bottom-sheet frame, selection and build bars, toasts, end and help screens, sound. |
+| `js/panels.js` | Contents of the bottom sheets: Town, Build, Trade, Army, Menu and Inspect. |
 | `js/main.js` | Boot, fixed-step game loop, new/load/quit, the action API the UI and input call. |
 
 ## Run locally
