@@ -6,7 +6,7 @@
 (function (CC) {
   'use strict';
   var K = CC.unitArtKit, sh = K.sh, circ = K.circ, ell = K.ell, line = K.line, poly = K.poly, rect = K.rect, INK = K.INK;
-  var shield = K.shield, pavise = K.pavise, helm = K.helm, hat = K.hat, hood = K.hood, emblem = K.emblem;
+  var shield = K.shield, pavise = K.pavise, helm = K.helm, hat = K.hat, hood = K.hood, emblem = K.emblem, plume = K.plume, pattern = K.pattern;
   var poseFor = K.poseFor, hand = K.hand, drawLeg = K.drawLeg, drawArm = K.drawArm;
   var drawSpear = K.drawSpear, drawTool = K.drawTool, drawSword = K.drawSword, drawBow = K.drawBow;
   var drawCrossbow = K.drawCrossbow, drawBanner = K.drawBanner, drawShieldTri = K.drawShieldTri;
@@ -93,14 +93,17 @@
       // highlight on the front edge
       line(c, sR[0] - 0.9, sR[1] + 1.2, hR[0] - 0.9, hR[1] - 1.2, 'rgba(255,255,255,.20)', 1.3);
       if (role === 'manatarms') {
+        // heraldic tabard over mail: civ colour front with the civ emblem on the chest
         poly(c, [[shx + prx * 0.4, shy + pry * 0.4], [sR[0], sR[1]], [hR[0], hR[1]], [hx + prx * 0.4, hy + pry * 0.4]], M, D, 0.8);
         line(c, shx + prx * 3.4, shy + pry * 3.4 + 1.5, hx + prx * 3.6 + 0.2, hy + pry * 3.6 - 1.0, T, 1.5);
+        pattern(c, C, [shx + prx * 2.2 + 0.3, shy + pry * 2.2 + 2.0], [hx + prx * 2.4 + 0.3, hy + pry * 2.4 - 1.0], 4.0);
         // mail links hint
         c.strokeStyle = 'rgba(40,50,55,.45)'; c.lineWidth = 0.7;
         c.beginPath(); for (i = 0; i < 3; i++) { var my = shy + 4 + i * 3.4; c.moveTo(shx - 4.6, my); c.lineTo(shx - 0.6, my - 0.5); } c.stroke();
       } else {
-        // tunic front stripe and lacing
+        // tunic front stripe, civ pattern and lacing
         line(c, shx + prx * 2.8, shy + pry * 2.8 + 1.6, hx + prx * 3.0, hy + pry * 3.0 - 0.8, T, 1.9);
+        pattern(c, C, [shx + prx * 2.0 + 0.2, shy + pry * 2.0 + 1.8], [hx + prx * 2.2 + 0.2, hy + pry * 2.2 - 0.4], 4.2);
         if (role === 'peasant' || role === 'archer' || role === 'crossbow') {
           for (i = 0; i < 3; i++) line(c, shx - 1.6, shy + 5 + i * 3.0, shx + 0.6, shy + 5.4 + i * 3.0, 'rgba(30,18,8,.5)', 0.8);
         }
@@ -151,9 +154,16 @@
     circ(c, hcx + 2.2, hcy - 0.6, 0.8, '#2a1a0c');
     line(c, hcx + 1.4, hcy + 2.5, hcx + 3.4, hcy + 2.3, 'rgba(90,50,30,.65)', 0.8);
     if (role === 'peasant') hat(c, C, S.hat, hcx, hcy);
-    else if (role === 'archer') hood(c, C, (C.id === 'england') ? '#5c7a3a' : M, hcx, hcy, true);
-    else if (role === 'crossbow') { helm(c, C, S.helm, hcx, hcy); }
-    else if (role === 'spearman' || role === 'manatarms') helm(c, C, S.helm, hcx, hcy);
+    else if (role === 'archer') {
+      hood(c, C, (C.id === 'england') ? '#5c7a3a' : sh(S.hood, 0.9), hcx, hcy, true);
+      if (S.archerHat && S.archerHat !== 'hood') hat(c, C, S.archerHat, hcx, hcy - 0.6);
+    }
+    else if (role === 'crossbow') { helm(c, C, S.helm, hcx, hcy); if (C.id !== 'castile' && C.id !== 'ottoman') plume(c, C, hcx - 2.4, hcy - 5.6, 7.5, 0); }
+    else if (role === 'spearman' || role === 'manatarms') {
+      helm(c, C, S.helm, hcx, hcy);
+      if (C.id !== 'castile' && C.id !== 'ottoman') plume(c, C, hcx - 2.6, hcy - 5.4, role === 'manatarms' ? 9 : 7.5, 0);
+      if (role === 'manatarms') circ(c, hcx + 0.2, hcy - 6.4, 1.5, T, C.goldD, 0.6);
+    }
     else if (isHerald) { hat(c, C, S.hat, hcx, hcy - 1.0); poly(c, [[hcx - 0.6, hcy - 8.4], [hcx - 5.6, hcy - 15.5], [hcx - 0.4, hcy - 10.4], [hcx + 1.8, hcy - 9.0]], T, C.goldD, 0.7); }
     else if (isMonk) {
       var rc = C.id === 'byzantium' ? '#4d3b63' : '#6d4a2a';
