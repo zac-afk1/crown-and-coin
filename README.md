@@ -48,6 +48,7 @@ Scripts are classic `<script>` tags sharing the `CC` namespace, loaded in depend
 | `js/civs.js` | The single civilization table (names, colours, bonuses, unit names, rival pick) plus small shield SVGs. |
 | `js/units.js` | Shared unit roles, base stats, counter table, building damage, civ modifier merge. |
 | `js/world.js` | Map generation: terrain, forest, stone, river, coast, road, bridges. |
+| `js/pathfind.js` | Ground-unit pathfinding: A* over walkable tiles (water and buildings blocked), cached routes, loose formation slots around targets. |
 | `js/economy.js` | Resources, costs, taxes and upkeep, prosperity formula, pop-up events. |
 | `js/city.js` | Buildings: placement rules, production ticks, houses and level-ups, forest regrowth, demolition, stock of buildings by owner. |
 | `js/trade.js` | Trade cart state machine, prices and drift, selling, buying, standing orders. |
