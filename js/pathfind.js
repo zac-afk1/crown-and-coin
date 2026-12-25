@@ -137,7 +137,7 @@
       for (k = 0; k < 8; k++) {
         nx = cx + DX[k]; ny = cy + DY[k];
         if (!walkAt(ws, W, H, nx, ny)) continue;
-        if (k >= 4 && (!walkAt(ws, W, H, cx + dx, cy) || !walkAt(ws, W, H, cx, cy + DY[k]))) continue;
+        if (k >= 4 && (!walkAt(ws, W, H, cx + DX[k], cy) || !walkAt(ws, W, H, cx, cy + DY[k]))) continue;
         ni = ny * W + nx;
         if (closed[ni] === gen) continue;
         step = tileCost(ws, ni) * (k >= 4 ? SQ2 : 1);
