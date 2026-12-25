@@ -503,6 +503,7 @@ select.csel {
 .civ-card.sel .shield-wrap { transform: scale(1.08); }
 .civ-card.sel .civ-rod { filter: brightness(1.12); }
 .civ-detail {
+  flex: none;
   width: 100%; max-width: 430px; margin-top: 10px; padding: 9px 11px; text-align: left;
   background: var(--grain), linear-gradient(#fbf2de, #eeddba);
   border: 1.5px solid #b59565; border-radius: 11px;
