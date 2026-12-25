@@ -33,7 +33,6 @@
       if (e.barracks) out.push({ side: side, type: 'barracks', x: e.barracks.x, y: e.barracks.y });
       if (e.tower) out.push({ side: side, type: 'tower', x: e.tower.x, y: e.tower.y });
       if (e.farm) out.push({ side: side, type: 'farm', x: e.farm.x, y: e.farm.y });
-      if (e.woodcutter) out.push({ side: side, type: 'woodcutter', x: e.woodcutter.x, y: e.woodcutter.y });
     });
     return out;
   }
