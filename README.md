@@ -10,8 +10,8 @@ Made for iPhone Safari in portrait (390 px wide) with touch first, and playable 
 
 1. **Pick a realm.** Choose one of six civilizations: England, France, Holy Roman Empire, Crown of Castile, Byzantine Empire or Ottoman Empire. Each has its own colours, bonuses and ten unit names.
 2. **Build a town.** Tap **Build**, pick a building, tap the map to place it, then press **Build here**.
-   - Woodcutter (forest within 3 tiles) makes **wood**; Sawmill turns 2 wood into **planks**.
-   - Farm makes **grain**; Mill turns grain into **flour**; Bakery turns flour into **bread**; Brewery turns grain into **ale**.
+   - Villagers chop raw **wood** by tapping forest tiles (or send a villager to a tree); Sawmill turns 2 wood into **planks**.
+   - Farm makes **grain** (one Farm holds 5 villagers); Mill turns grain into **flour**; Bakery turns flour into **bread**; Brewery turns grain into **ale**.
    - Quarry must sit on grey stone and makes **stone**.
    - Houses need a **Market** nearby and **bread**. A full house with a **Church** nearby, ale and planks becomes **Townsfolk** and pays more tax.
 3. **Trade.** Tap **Trade** to see prices. The trade cart drives the road to the rival market and back. Selling pushes the price down, buying pushes it up, and prices drift back to normal. Set a **standing order** and the cart repeats the trade on its own.
@@ -27,6 +27,7 @@ Progress saves in `localStorage`: it autosaves every 20 seconds and when you lea
 | Pan the map | drag | drag, WASD or arrow keys |
 | Zoom | pinch | mouse wheel, `+` / `-` |
 | Select | tap a unit | click, or Shift+drag / drag from your own unit for a box |
+| Clear selection | **×** on the selection bar (or the panel close button) | `R` |
 | Move / attack | tap the ground / an enemy with units selected | right-click |
 | Select whole army | **All** button | `G` |
 | Hold / attack stance | **Attack / Hold** button | `H` |
@@ -77,3 +78,4 @@ There is nothing to install or build.
 - Extra maps, a tech tree, more building types and more unit roles.
 - A rival economy: the rival town has a fixed garrison, waves and market prices, not its own production or building AI.
 - Difficulty settings and per-civ campaigns; formations beyond the two stances.
+
