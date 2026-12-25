@@ -1,6 +1,6 @@
 /* Crown & Coin - render_buildings2.js
  * Owner: worker count badge above buildings that need workers (gold mine,
- * brick maker, farm, sawmill, quarry, woodcutter). All building bodies are
+ * brick maker, farm, sawmill, quarry). All building bodies are
  * painted by CC.BA.PAINT (js/art_buildings*.js, including the goldmine and
  * brickmaker painters in js/art_buildings7.js) and drawn by
  * js/render_buildings.js with shadows, smoke, flags, scaffold and damage.
