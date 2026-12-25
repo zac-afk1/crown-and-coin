@@ -49,7 +49,7 @@
       support: 'monk',
       blurb: 'Armoured landsknechts and deep workshops. Imperial craftsmen build for less wood.',
       bonusText: ['Men-at-Arms: +2 armour, +12% health', 'Spearmen: +8% health', 'Production buildings cost 15% less'],
-      eco: { buildCost: { woodcutter: 0.85, sawmill: 0.85, quarry: 0.85, farm: 0.85, mill: 0.85, bakery: 0.85, brewery: 0.85 } },
+      eco: { buildCost: { sawmill: 0.85, quarry: 0.85, farm: 0.85, mill: 0.85, bakery: 0.85, brewery: 0.85 } },
       unitMods: { manatarms: { armor: 2, hp: 1.12 }, spearman: { hp: 1.08 } },
       roster: {
         peasant: 'Bauer', spearman: 'Landsknecht', archer: 'Bogenschütze', crossbow: 'Armbrustschütze',
